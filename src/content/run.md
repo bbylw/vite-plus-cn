@@ -377,8 +377,8 @@ vp run --dry-run -r build
 
 `--json` 打印 JSON 而非文本，供脚本与智能体使用：
 
-- `vp run --json` 不带任务或其他标志时，打印工作区中的每个包与任务，并解析每个任务的 `dependsOn`，不运行任何内容。参见[任务图 schema](https://github.com/voidzero-dev/vite-task/blob/cb1ea8d214b26a0f3ca2b2ef3b6bc471b18ffacb/crates/vt/schemas/task-graph.json)。
-- `vp run --dry-run --json build` 打印一次运行的计划：它会运行哪些任务、每个任务等待哪些任务、每一步的命令，以及每一步是否会命中缓存。带任务名时，`--json` 只能与 `--dry-run` 一起使用。参见[运行计划 schema](https://github.com/voidzero-dev/vite-task/blob/cb1ea8d214b26a0f3ca2b2ef3b6bc471b18ffacb/crates/vt/schemas/run-plan.json)。
+- `vp run --json` 不带任务或其他标志时，打印工作区中的每个包与任务，并解析每个任务的 `dependsOn`，不运行任何内容。参见[任务图 schema](https://github.com/voidzero-dev/vite-task/blob/69ff9fcbde1bff9ec05b733dddcd86972cbc9eb9/crates/vt/schemas/task-graph.json)。
+- `vp run --dry-run --json build` 打印一次运行的计划：它会运行哪些任务、每个任务等待哪些任务、每一步的命令，以及每一步是否会命中缓存。带任务名时，`--json` 只能与 `--dry-run` 一起使用。参见[运行计划 schema](https://github.com/voidzero-dev/vite-task/blob/69ff9fcbde1bff9ec05b733dddcd86972cbc9eb9/crates/vt/schemas/run-plan.json)。
 
 加上 `-v` 或 `-vv` 可查看更多细节：
 
@@ -386,6 +386,34 @@ vp run --dry-run -r build
 - `--dry-run --json` 加 `-vv` 会为每一步补充 `baseline.fingerprint` 与 `baseline.outputs`：其缓存运行记录的输入，以及命中时会恢复的输出。
 
 请把这些标志放在任务名之前。任务名之后的任何内容都会传给任务。
+
+## 在 DevTools 中检查任务
+
+[Vite DevTools](https://devtools.vite.dev/vite-task/) 会展示任务图、每个任务的运行计划以及每次缓存未命中的原因。它通过 `vp run --dry-run --json` 构建计划，因此不需要启动 Vite 开发服务器。
+
+在项目中安装 DevTools 包：
+
+```bash
+vp add -D @vitejs/devtools @vitejs/devtools-vite-task
+```
+
+然后启动 DevTools：
+
+```bash
+vp exec vite-devtools
+```
+
+```
+⬢ Vite DevTools started at http://localhost:9999
+```
+
+打开该 URL 并在底部停靠栏中选择 **Vite Task**。
+
+> [!TIP]
+> 添加 [`@vitejs/devtools-oxc`](https://devtools.vite.dev/oxc/) 即可在同一个 DevTools 中检查 `vp lint` 和 `vp fmt` 结果。
+
+> [!NOTE]
+> 请将这些包安装为项目的依赖。DevTools 会从项目的 `node_modules` 加载集成并运行项目本地的 `vp`，因此 `vp dlx` 无法找到 `@vitejs/devtools-vite-task`。请为所有 `@vitejs/devtools*` 包保持相同版本。
 
 ## 并发
 

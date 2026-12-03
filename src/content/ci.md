@@ -39,7 +39,7 @@ GitHub Action 会设置 Vite+、所需的 Node.js 版本和包管理器。这意
 `setup-vp` 默认运行 `vp install`。如果你设置 `run-install: false`，请确保在运行其他命令之前添加 `vp install` 步骤。使用 `cache: true` 时，`setup-vp` 会为你自动处理依赖缓存。
 
 > [!TIP]
-> `setup-vp` 会缓存包管理器数据。要在 CI 运行之间复用 Vite 任务结果，请添加单独的 [Vite 任务的 GitHub Actions 缓存](/guide/github-actions-cache)。
+> `setup-vp` 会缓存包管理器数据。要在 CI 运行之间复用 Vite Task 结果，请参阅 [GitHub Actions 缓存](/guide/github-actions-cache)或[远程缓存](/guide/remote-caching)。
 
 ## GitLab CI/CD
 

@@ -73,6 +73,48 @@ JS 插件声明保留在其原始配置或 override 中。相对插件路径会�
 
 该转换不会求值配置代码。包含展开、计算键或重复键的对象，以及新旧选项冲突的情况，都需要手动审查。动态布尔选择器保持不变。无关的 Vite 与插件选项保持不变。迁移后运行 `vp pack` 检查结果。Node.js 要求、TypeScript 模块解析以及程序化的 `build()` 返回值需要单独审查。
 
+### TypeScript Go 声明构建
+
+如果某个包使用 TypeScript 5 或 6，并选择 `@typescript/native-preview` 进行声明构建，升级 Vite+ 时请运行 `vp migrate`。迁移工具会识别 `pack.dts.generator: 'tsgo'` 以及旧的 `dts.tsgo: true` 语法，在提供编译器的包中安装 TypeScript 7.1 或更高版本，并在未发现其他用途时移除预览依赖。Vite+ 会选择其内置声明插件支持的稳定版，在该稳定版发布前则选择 beta 或 release candidate。迁移报告会显示已安装的版本。共享该编译器的包也会获得新的 `tsc` 命令。已经使用 `typescript@7.0` 构建声明的项目可以继续使用它。
+
+当存在需要经典 TypeScript API 的内容时，迁移会保留 TypeScript 6 或更早版本。这适用于导入该 API 的包、其 `typescript` peer 范围排除了新版本的包或直接依赖，以及使用同一编译器并选择 `generator: 'tsc'` 的配置。此时迁移会将 `generator: 'tsgo'` 改为 `generator: 'tsc'`（使用现有编译器构建声明）并报告该变更。当另一个包已经使用无法运行 `tsc` 的 TypeScript 7 构建同一配置时，迁移会保持配置和 `@typescript/native-preview` 不变并报告冲突。之后若要使用 `tsgo`，请将 `typescript` 升级到 7.1 或更高版本并重新选择 `generator: 'tsgo'`。
+
+迁移会将以下配置报告为需要审查：包含动态编译器选择或自定义 `tsgo.path` 的配置，以及包含除变量声明和一条最终 `return` 之外语句的配置函数。在变量声明之后，返回的 `defineConfig` 调用仅在文件从 `vite-plus`、`vite`、`vitest/config`、`vite-plus/pack` 或 `tsdown` 导入 `defineConfig` 且没有本地声明覆盖它时，才会被视为配置辅助函数；否则迁移会将其报告为需要审查。在 TypeScript 7.1 上，`tsgo.path` 指定的是 API 服务器可执行文件。迁移不会更改被报告为需要审查的配置所使用的编译器，同时也会报告加载同一编译器的其他配置。当另一个包在升级后或迁移前已经使用 TypeScript 7 构建该配置时，报告会要求为被审查的编译器使用 TypeScript 7.1，并保留 `generator: 'tsgo'`。当声明文件使用 source map 时，请在 tsconfig 中设置 `compilerOptions.declarationMap: true`。在 TypeScript 7 下，`vp pack` 需要该选项才能写出指向 TypeScript 源码的声明映射。[上游迁移说明](https://github.com/rolldown/tsdown/releases/tag/v0.23.5)
+
+#### 不使用 `vp migrate` 时
+
+如果在不运行 `vp migrate` 的情况下升级 Vite+，对于仍使用 `@typescript/native-preview` 的包，`vp pack` 会报类似如下错误并停止：
+
+```
+The selected TypeScript version does not support tsgo. Install `typescript@7.1.0-beta` or newer, or set `tsgo.moduleUrl` to a compatible version.
+```
+
+请按与迁移相同的步骤手动修改：
+
+1. 在 pack 配置中，将 `dts.tsgo: true` 替换为 `dts.generator: 'tsgo'`。
+2. 找到 `vp pack` 加载的 `typescript`——即从已安装的 `@voidzero-dev/vite-plus-core` 解析出的那个，通常位于工作区根目录。在 pnpm 下，自行声明了 `vite-plus` 和 `typescript` 的包会加载它自己的编译器。
+3. 如果没有任何内容需要经典 TypeScript API，请将该包中的 `typescript` 升级到 7.1 或更高版本，并保留 `generator: 'tsgo'`。
+4. 如果导入 `typescript` 的代码、`knip` 或 TypeDoc 等工具，或者库的 peer 范围需要 TypeScript 6 或更早版本，请保留该版本并将 `generator: 'tsgo'` 改为 `generator: 'tsc'`。
+5. 当没有脚本运行 `tsgo` 且没有代码导入它时，移除 `@typescript/native-preview`。
+6. 当配合 `generator: 'tsgo'` 为声明生成 source map 时，在 tsconfig 中设置 `compilerOptions.declarationMap: true`。
+
+若希望保留 TypeScript 6 同时仍使用 `tsgo` 构建声明，可以将 TypeScript 7.1 或更高版本以第二个包名安装（例如将 `typescript-next` 作为 `npm:typescript` 别名），然后让 `pack.dts.tsgo.moduleUrl` 指向它：
+
+```ts [vite.config.ts]
+import { defineConfig } from 'vite-plus';
+
+export default defineConfig({
+  pack: {
+    dts: {
+      generator: 'tsgo',
+      tsgo: { moduleUrl: import.meta.resolve('typescript-next') },
+    },
+  },
+});
+```
+
+两个包都会安装 `tsc` 可执行文件，包管理器可能会链接来自 `typescript-next` 的那个，从而使现有 `tsc` 脚本运行 TypeScript 7。要在脚本中继续使用经典编译器，请在声明 `typescript` 的包中按路径调用它，例如 `node ./node_modules/typescript/bin/tsc --noEmit`。
+
 ## 任务缓存配置
 
 `vp migrate` 会把每个任务顶层的 `env`、`untrackedEnv`、`input` 与 `output` 移入该任务的 [`cache`](/config/run) 对象。它会更新 `vite.config.*` 中的静态 `run.tasks` 对象。该操作也会在现有 Vite+ 项目上运行（无需 `--full`），包括工作区包。
@@ -129,6 +171,10 @@ build: {
 | `@vitest/*`                    | 直接安装的同步发布包会对齐到捆绑的 Vitest 版本（参见 [Vitest 生态包](#vitest-生态包)）。                                          |
 | `@voidzero-dev/vite-plus-test` | 在所有位置移除：依赖、overrides、resolutions 与 catalog 别名。导入会被重写为当前的 `vite-plus/test*` 接口。                       |
 
+Vite+ 捆绑了 Oxlint、Oxfmt、tsdown、`@vitest/browser` 与 `@vitest/browser-preview`，因此迁移会移除它们的 `devDependencies` 条目。如果某个包同时在 `dependencies`、`optionalDependencies` 或 `peerDependencies` 中列出了其中之一，则会保留它的所有声明（包括开发副本）。这类包会发布或运行该工具，而其使用方可能不使用 Vite+。例如，tsdown 插件会将 `tsdown` 保留为 peer 以及用于测试的 devDependency，其 `tsdown` 导入也会保持不变而不会改为 `vite-plus/pack`。迁移还会保留这些声明对应的 catalog 条目，使保留的 `catalog:` 引用仍能解析。
+
+同样的规则也适用于迁移所替换的工具：ESLint 及其插件、Prettier 与 `prettier-plugin-*`、lint-staged、tsup、tsx、oxnode 和 ts-node。保留 tsup 的包也会保留其 tsup 配置和脚本，因为迁移不会在那里运行 `tsdown-migrate`。
+
 ### 版本选择
 
 - `vite-plus` 会固定到运行迁移的 CLI 的具体版本，绝不使用 `latest` dist-tag。
@@ -140,6 +186,12 @@ build: {
 ### Vite 与 Overrides
 
 你可以在 pnpm 包中使用 `vite-plus` 而不声明 `vite`。`vite-plus` 包包含一个别名指向其 core 的 `vite` 依赖，它提供了 Vitest 所需的 peer。迁移会为其他 Vite 使用方保留工作区 override，但不会仅仅因为某个包使用了 `vite-plus` 就为它添加 `vite`。
+
+当包直接安装由 Vite+ 管理的 `vitest` 时，pnpm 11.18.0 及更高版本会将工作区 override 应用于 Vitest 自动安装的 Vite peer。在更早的 pnpm 上，如果该包没有 `vite` 声明，迁移会将 core 别名添加到 `devDependencies.vite`。这使 `@cloudflare/vitest-plugin` 等插件能够向 `vp test` 所使用的同一个 Vitest runner 注册测试。
+
+迁移会在可用时使用解析出的 pnpm 版本；否则，如果声明的范围允许更早版本或版本未知，则会采用相同的变通方案。如果后续迁移移除了 `vitest`，你可以在包不再需要 `vite` 后手动移除它。
+
+迁移会保留包公开的 `peerDependencies.vite` 范围。如果这是该包唯一的 Vite 声明，当 `auto-install-peers=false` 时，pnpm 8 和 9 可能会让 Vitest 缺少 Vite peer；启用自动 peer 安装时，pnpm 8 可能会安装上游 Vite。无论哪种情况，都请将工作区的 Vite+ core 别名添加到包的 `devDependencies.vite` 并保留其公开的 peer 范围。
 
 相关规则：
 
@@ -230,7 +282,7 @@ Vite+ 捆绑了 Oxlint，因此迁移会移除独立的 `oxlint` 依赖。你自
 - 默认导入与命名空间形式的 `oxlint` 导入。它们没有命名任何绑定，因此迁移无法区分这两种暴露面。
 - 仅产生副作用的裸 `oxlint` 导入，原因相同。
 
-迁移还会跳过在 `dependencies` 或 `peerDependencies` 中声明 `oxlint` 或 `@oxlint/plugins`、或在 `optionalDependencies` 中声明 `@oxlint/plugins` 的包。这些依赖可能提供已发布的 Oxlint 插件，而其使用方可能并不运行 Vite+。
+迁移还会跳过在 `dependencies`、`optionalDependencies` 或 `peerDependencies` 中声明 `oxlint` 或 `@oxlint/plugins` 的包。这些依赖可能提供已发布的 Oxlint 插件，而其使用方可能并不运行 Vite+。
 
 当源码、包导入别名或已构建的插件仍引用 `@oxlint/plugins` 时，清理会保留对它的开发依赖。这也包括 `dist`、`build` 和 `out` 等目录中被忽略的输出。
 
@@ -380,7 +432,7 @@ Vite+ 捆绑了 Oxlint，因此迁移会移除独立的 `oxlint` 依赖。你自
 - 迁移不会把 `vite` 添加到 `peerDependencyRules.allowAny` 或 `peerDependencyRules.allowedVersions`。
 - 迁移会从 `allowAny` 中移除 `vite`，并在 `allowedVersions.vite` 的值为 `'*'` 时移除它，即使该条目是你自己写的。这些条目接受的是 `1.x` core 别名。其他 `allowedVersions.vite` 范围（如 `'7 || 8'`）会保留。当没有剩余条目时，迁移会移除相应字段或整个 `peerDependencyRules`。其他条目保留。迁移摘要会点名被移除的规则。
 - 对于预览构建（`0.0.0-commit.<sha>`）或 Vite+ 预发布 core（如 `8.4.0-vp.0`），迁移会继续写入 `vite` 规则。包管理器不会接受这些版本用于 `^8.0.0` 之类的范围。
-- 在 10.2.0 之前的 pnpm 上，迁移也会继续写入 `vite` 规则。这些版本会把 `vite@*` 别名 override 作用于 peer 范围，因此没有该规则时每个 `vite` peer 都会对 core 失败。
+- 在 10.2.0 之前的 pnpm 上，迁移也会继续写入 `vite` 规则，因为这些版本会把 `vite@*` 别名 override 作用于 peer 范围。pnpm 10.0 和 10.1 可能会在 peer 规则生效前以 `ERR_PNPM_INVALID_PEER_DEPENDENCY_SPECIFICATION` 拒绝生成的 `npm:` peer spec。请升级到 [pnpm 10.2.0](https://github.com/pnpm/pnpm/releases/tag/v10.2.0) 或更高版本以使用该别名。
 - 迁移后，`vite` peer 范围排除捆绑 Vite 的插件（例如 `^7.0.0`）会产生 peer 警告。启用 `strictPeerDependencies` 时安装会失败。请更新插件，或仅放宽该插件的 peer 范围：
   - pnpm 12.17.0 及更高版本：添加 override `'vite-plugin-foo>vite:peer': '*'`。pnpm 在该版本弃用了 `peerDependencyRules`。
   - 更早的 pnpm 版本：添加规则 `allowedVersions: { 'vite-plugin-foo>vite': '*' }`。
@@ -389,8 +441,7 @@ Vite+ 捆绑了 Oxlint，因此迁移会移除独立的 `oxlint` 依赖。你自
 
 **其他规则。**
 
-- 如果 `pnpm-workspace.yaml` 启用了 `trustPolicy: no-downgrade`，迁移会为 Vite+ 捆绑的确切 `tsrs` 版本向 `trustPolicyExclude` 添加例外。这处理了 pnpm 对分阶段引导发布的信任排名（[上游 issue](https://github.com/oxc-project/tsrs/issues/945)）。现有例外会被保留。其他包与其他 `tsrs` 版本仍受该策略约束。如果该策略阻塞了升级，请运行 `vp migrate`。
-- 使用 `vite-plus` 而未直接声明 `vite` 的包保持该布局（参见 [Vite 与 Overrides](#vite-与-overrides)）。
+- 未声明 `vite` 的包会保持该布局，除非其 pnpm 版本需要为 Vite+ 管理的 Vitest 提供直接的 Vite peer。参见 [Vite 与 Overrides](#vite-与-overrides)。
 - 无关的选择器形式与对象值 overrides 会被保留。
 
 ### npm

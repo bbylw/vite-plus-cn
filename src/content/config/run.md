@@ -36,7 +36,7 @@ export default defineConfig({
 
 ## `run.cache`
 
-- **类型：** `boolean | { scripts?: boolean, tasks?: boolean }`
+- **类型：** `boolean | { scripts?: boolean, tasks?: boolean, remote?: { url?: string, headers?: Record<string, string | undefined> } }`
 - **默认值：** `{ scripts: false, tasks: true }`
 
 控制任务结果是否缓存，并在后续运行中重放。
@@ -47,6 +47,9 @@ export default defineConfig({
     cache: {
       scripts: true, // 缓存 package.json 脚本（默认：false）
       tasks: true, // 缓存任务定义（默认：true）
+      remote: {
+        url: 'https://cache.example.com/projects/my-app',
+      },
     },
   },
 });
@@ -56,6 +59,65 @@ export default defineConfig({
 
 > [!WARNING]
 > 该选项只能在工作区根目录的 `vite.config.ts` 中设置。在包的配置中设置会导致错误。
+
+### `run.cache.remote`
+
+- **类型：** `{ url?: string, headers?: Record<string, string | undefined> }`
+
+> [!WARNING]
+> **实验性**
+>
+> 远程缓存目前是实验性功能，现阶段用于跨 CI 运行共享任务输出（暂不支持与开发者本机共享）。配置选项、运行时行为和 HTTP API 均可能发生变化。
+
+配置[远程缓存](/guide/remote-caching)，以便 `vp run` 可以在多次 CI 运行之间共享缓存的任务输出。
+
+配置了远程端点后（通过 `run.cache.remote.url` 或 `VP_REMOTE_CACHE_URL`），`vp run` 默认使用 `read` 模式（下载缓存命中而不上传）。在受信任的 CI 中可通过 `VP_REMOTE_CACHE=read-write` 或 `--remote-cache read-write` 启用上传，或使用 `off` 禁用远程缓存。远程缓存错误是非致命的；可通过 `vp run --last-details` 查看详情。
+
+```ts [vite.config.ts]
+export default defineConfig({
+  run: {
+    cache: {
+      remote: {
+        url: 'https://cache.example.com/projects/my-app',
+        headers: {
+          'CF-Access-Client-Id': process.env.CF_ACCESS_CLIENT_ID,
+          'CF-Access-Client-Secret': process.env.CF_ACCESS_CLIENT_SECRET,
+        },
+      },
+    },
+  },
+});
+```
+
+### `run.cache.remote.url`
+
+- **类型：** `string`
+
+远程缓存的 HTTP 或 HTTPS 命名空间端点（例如 `https://cache.example.com/projects/my-app`）。
+
+如果在环境中设置了 `VP_REMOTE_CACHE_URL`，则此项可选。两者同时设置时，`VP_REMOTE_CACHE_URL` 会覆盖 `run.cache.remote.url`。
+
+### `run.cache.remote.headers`
+
+- **类型：** `Record<string, string | undefined>`
+
+随所有远程缓存请求（包括读取和写入）发送的额外 HTTP 请求头。值为 `undefined` 的条目会被省略，空字符串（`''`）会被保留。
+
+切勿在 `vite.config.ts` 中硬编码密钥。对于凭据，请直接通过 `VP_REMOTE_CACHE_HEADER_<NAME>` 环境变量传入，或在 `vite.config.ts` 中读取 `process.env`（未设置的变量求值为 `undefined`，会被自动省略）：
+
+```ts [vite.config.ts]
+headers: {
+  'CF-Access-Client-Id': process.env.CF_ACCESS_CLIENT_ID,
+  'CF-Access-Client-Secret': process.env.CF_ACCESS_CLIENT_SECRET,
+  Authorization: process.env.REMOTE_CACHE_TOKEN
+    ? `Bearer ${process.env.REMOTE_CACHE_TOKEN}`
+    : undefined,
+}
+```
+
+也可以通过 `VP_REMOTE_CACHE_HEADER_<NAME>` 环境变量设置或覆盖请求头，其中下划线会映射为连字符（例如 `VP_REMOTE_CACHE_HEADER_CF_ACCESS_CLIENT_ID` 发送 `CF-Access-Client-Id`）。环境变量请求头会覆盖 `run.cache.remote.headers` 中的同名项。
+
+设置 `Authorization` 请求头会禁用自动 GitHub Actions OIDC 认证。设置 HTTP 传输或分帧请求头（例如 `Host`、`Content-Type`、`Content-Length` 或 `Transfer-Encoding`）会导致配置错误，因为这些请求头由 HTTP 客户端管理。
 
 ## `run.tasks`
 
@@ -160,12 +222,12 @@ tasks: {
 
 ### `cache`
 
-- **类型：** `boolean | { env?: string[], untrackedEnv?: string[], input?: Array<...>, output?: Array<...> }`
+- **类型：** `boolean | { env?: string[], untrackedEnv?: string[], input?: Array<...>, output?: Array<...>, remote?: boolean }`
 - **默认值：** `true`
 
 是否以及如何缓存该任务。当省略 `cache`、设为 `true` 或 `{}` 时，将使用默认设置启用缓存。
 
-使用对象，并通过 [`cache.env`](#cacheenv)、[`cache.untrackedEnv`](#cacheuntrackedenv)、[`cache.input`](#cacheinput) 和 [`cache.output`](#cacheoutput) 配置任务的缓存方式：
+使用对象，并通过 [`cache.env`](#cacheenv)、[`cache.untrackedEnv`](#cacheuntrackedenv)、[`cache.input`](#cacheinput)、[`cache.output`](#cacheoutput) 和 [`cache.remote`](#cacheremote) 配置任务的缓存方式：
 
 ```ts [vite.config.ts]
 tasks: {
@@ -239,14 +301,9 @@ tasks: {
 
 如果某个变量的值会影响任务结果，请不要将其放入 `untrackedEnv`。如果某个缓存上报工具通过[自动追踪](/guide/automatic-data-tracking)覆盖了该变量，请同时将其从 `env` 和 `untrackedEnv` 中省略。
 
-Vite Task 为系统变量和常见工具提供了默认的未追踪模式。示例包括：
+常见的系统、工具以及 `VP_*` 环境变量默认以未追踪方式透传。完整列表请参阅 [`DEFAULT_UNTRACKED_ENV`](https://github.com/voidzero-dev/vite-task/blob/69ff9fcbde1bff9ec05b733dddcd86972cbc9eb9/crates/vt_graph/src/config/mod.rs#L469) 与 [`vp_untracked_env_vars`](https://github.com/voidzero-dev/vite-plus/blob/main/packages/cli/binding/src/cli/mod.rs#L270)。
 
-- **系统：** `HOME`、`USER`、`PATH`、`SHELL`、`LANG`、`TZ`、`TMP`、`TEMP`
-- **Node.js 与包管理器：** `NODE_OPTIONS`、`NPM_CONFIG_STORE_DIR`、`PNPM_HOME`
-- **CI：** `CI`、`VERCEL_*`、`NEXT_*`、`GITHUB_*`、`RUNNER_*`、`ACTIONS_ID_TOKEN_REQUEST_URL`
-- **Windows：** `APPDATA`、`LOCALAPPDATA`、`SYSTEMROOT`、`USERPROFILE`
-- **开发工具：** `VSCODE_*`、`JB_IDE_*`、`DOCKER_*`、`BUILDKIT_*`、`COMPOSE_*`、`PLAYWRIGHT_*`
-- **令牌：** `*_TOKEN`，包括 `ACTIONS_ID_TOKEN_REQUEST_TOKEN`
+默认列表不包含平台、容器或凭据变量，如 `GITHUB_*`、`VERCEL_*`、`NEXT_*`、`DOCKER_*` 或 `*_TOKEN`。如果任务会读取其中某个变量：若其值会影响任务结果，请添加到 `env`；若不影响，请添加到 `untrackedEnv`。
 
 颜色变量如 `FORCE_COLOR`、`NO_COLOR`、`COLORTERM`、`TERM` 和 `TERM_PROGRAM` 需要显式添加到 `env` 或 `untrackedEnv`。如果未列出 `FORCE_COLOR`，Vite Task 会设置 `FORCE_COLOR=1`，以保持缓存日志带颜色。当终端无法渲染颜色时，颜色会在显示时被去除。
 
@@ -387,6 +444,26 @@ tasks: {
 ```
 
 与 `cache: false` 不同，`output: []` 仍允许 Vite Task 对该任务进行指纹计算。缓存命中时，Vite Task 会跳过命令并重放其终端输出。当任务的输出文件已存在且无需恢复时，可将此用于本地缓存。
+
+### `cache.remote`
+
+- **类型：** `boolean`
+- **默认值：** `true`
+
+当配置了远程缓存时，该任务是否参与实验性的[远程缓存](/guide/remote-caching)。
+
+设置 `remote: false` 可让任务仅保留本地缓存，不从远程缓存读取也不写入远程缓存：
+
+```ts [vite.config.ts]
+tasks: {
+  'local-setup': {
+    command: 'node scripts/local-setup.mjs',
+    cache: {
+      remote: false,
+    },
+  },
+}
+```
 
 ### `cwd`
 

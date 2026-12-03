@@ -100,6 +100,19 @@ Vite Task 的缓存基于内容。如果两个任务以相同的输入运行相�
 
 在启用缓存的情况下（例如通过 `--cache` 或 [`run.cache.scripts: true`](/config/run)），先运行 `check` 意味着 `release` 中的 `vp lint` 步骤会立即命中缓存，因为两者对相同文件运行了相同的命令。
 
+## 跨 CI 运行缓存
+
+Vite+ 提供两种实验性方案，用于在多次 CI 运行之间复用 `vp run` 任务结果：
+
+|                  | [GitHub Actions 缓存](/guide/github-actions-cache)           | [远程缓存](/guide/remote-caching)                                    |
+| ---------------- | ------------------------------------------------------------ | -------------------------------------------------------------------- |
+| **传输方式**     | 每个 job 保存和恢复整个 `node_modules/.vite/task-cache` 目录 | 按需拉取和上传单个任务条目                                           |
+| **基础设施**     | 内置于 GitHub Actions（`actions/cache`）                     | 自托管 Cloudflare Worker（Workers + D1 + R2）或自定义 HTTP 服务器    |
+| **CI 平台**      | 仅限 GitHub Actions                                          | 任意 CI 平台（GitHub Actions 零配置 OIDC；其他平台支持自定义请求头） |
+| **增长与作用域** | 目录随时间增长；受 GitHub 10 GB 仓库限额和分支规则限制       | 按条目保留、同一键支持多条目历史，以及跨 PR/分支共享访问             |
+
+[GitHub Actions 缓存](/guide/github-actions-cache)适合不想部署外部服务的 GitHub Actions 工作流，而[远程缓存](/guide/remote-caching)适合更大的缓存、仅需要部分任务的 job，以及 GitHub Actions 之外的 CI 平台。
+
 ## 缓存命令
 
 需要清除已缓存的任务结果时，使用 `vp cache clean`：

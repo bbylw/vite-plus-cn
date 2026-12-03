@@ -202,7 +202,7 @@ vp-use --unset
 - `vp env use` 激活完整的项目环境。显式规格会覆盖选定的组件；`--unset` 会清除两者，除非指定了范围。
 - `vp env install` 安装完整解析后的环境、选定的组件或显式规格。
 - `vp env uninstall` 移除由显式版本或选择器（如 `22` 或 `lts`）解析出的 Node.js 版本。包管理器需要带限定符的精确版本，例如 `pnpm@10.18.0`。
-- `vp env clean` 移除未使用的安装。使用 `clean node`、`clean pm` 或具体的包管理器。当前版本和配置的默认版本会保留。
+- `vp env clean` 移除未使用的安装。使用 `clean node`、`clean pm` 或具体的包管理器。当前版本和配置的默认版本会保留。清理 Node.js 时也会移除因安装中断而残留的不完整下载文件。
 - `vp env exec` 在解析后的环境中运行命令。使用 `--node` 和 `--package-manager`；`--npm` 是 `--package-manager npm@…` 的别名。
 - `vp node` 使用解析后的 Node.js 运行时，并向子进程暴露选定的包管理器路径。它按原样运行 Node.js，因此 TypeScript 文件只能获得 Node.js 的类型剥离；[`vpx <file>`](/guide/vpx) 在同一运行时上以完整的 TypeScript 支持运行它们。
 

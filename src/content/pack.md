@@ -43,6 +43,24 @@ export default defineConfig({
 });
 ```
 
+## 声明文件
+
+启用 `dts` 后，tsdown 会选择声明生成器。它会使用项目的 `typescript`，或在 tsconfig 启用 `isolatedDeclarations` 时使用 Oxc。
+
+如果未安装 `typescript`，`vp pack` 会使用 Vite+ 内置用于类型感知 lint 的 `tsrs` 编译器生成声明文件。该支持目前为实验性。tsrs 仅从 tsconfig 文件读取编译选项，因此 `dts.compilerOptions` 和 `dts.tsconfigRaw` 仍需要 `typescript`。
+
+要在项目已安装 `typescript` 时也使用 tsrs，请显式设置生成器。`vp pack` 将使用 Vite+ 内置的 `tsrs` 并打印相同的实验性提示。要使用其他 `tsrs` 安装，请设置 `dts.tsrs.moduleUrl`，此时声明插件的实验性警告仍会保留。
+
+```ts [vite.config.ts]
+import { defineConfig } from 'vite-plus';
+
+export default defineConfig({
+  pack: {
+    dts: { generator: 'tsrs' },
+  },
+});
+```
+
 ## 独立可执行文件
 
 `vp pack` 也可以通过 tsdown 的实验性 [`exe` 选项](https://tsdown.dev/options/exe#executable)构建独立可执行文件。

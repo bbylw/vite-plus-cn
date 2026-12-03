@@ -63,6 +63,7 @@ import monorepo from './monorepo.md?raw';
 import ci from './ci.md?raw';
 import cache from './cache.md?raw';
 import automaticDataTracking from './automatic-data-tracking.md?raw';
+import remoteCaching from './remote-caching.md?raw';
 import githubActionsCache from './github-actions-cache.md?raw';
 import vpx from './vpx.md?raw';
 import commitHooks from './commit-hooks.md?raw';
@@ -462,6 +463,12 @@ export const docs: Record<string, DocMeta> = {
     markdown: automaticDataTracking,
     group: 'toolchain',
   },
+  '/guide/remote-caching': {
+    title: '远程缓存',
+    description: '跨 CI 运行共享 Vite Task 的输出与日志。',
+    markdown: remoteCaching,
+    group: 'toolchain',
+  },
   '/guide/github-actions-cache': {
     title: 'GitHub Actions 缓存',
     description: '在 GitHub Actions 中持久化并复用 Vite Task 缓存。',
@@ -651,6 +658,7 @@ export const navGroups: NavGroup[] = [
       { path: '/guide/run', label: '任务编排' },
       { path: '/guide/cache', label: '任务缓存' },
       { path: '/guide/automatic-data-tracking', label: '自动数据追踪' },
+      { path: '/guide/remote-caching', label: '远程缓存' },
       { path: '/guide/github-actions-cache', label: 'GitHub Actions 缓存' },
       { path: '/guide/vpx', label: '运行二进制' },
       { path: '/guide/package-management/dlx', label: 'vp dlx' },

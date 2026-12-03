@@ -74,7 +74,7 @@ const terminalTabs = [
     label: '1. 安装',
     cmd: 'curl -fsSL https://vite.plus | bash',
     outputs: [
-      { text: '✓ 安装全局 vp 1.8.0', color: 'text-emerald-400' },
+      { text: '✓ 安装全局 vp 1.9.0', color: 'text-emerald-400' },
       { text: '✓ Node.js 与包管理器受管模式已启用', color: 'text-slate-400' },
     ],
   },
@@ -93,7 +93,7 @@ const terminalTabs = [
     label: '3. 开发',
     cmd: 'vp dev',
     outputs: [
-      { text: '  VITE+ v1.8.0  ready in 18 ms', color: 'text-emerald-400 font-bold' },
+      { text: '  VITE+ v1.9.0  ready in 18 ms', color: 'text-emerald-400 font-bold' },
       { text: '  ➜  Local:   http://localhost:5173/', color: 'text-cyan-300' },
       { text: '  ➜  Network: use --host to expose', color: 'text-slate-400' },
       { text: '  ➜  press h + enter to show help', color: 'text-slate-400' },
