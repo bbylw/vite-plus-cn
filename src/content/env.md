@@ -333,6 +333,8 @@ echo 'export VP_NODE_DIST_MIRROR=https://my-mirror.example.com/nodejs/dist' >> ~
 
 从官方 `nodejs.org` 分发安装 Node.js 时，Vite+ 会下载 PGP 签名的 `SHASUMS256.txt.asc`，并在信任任何校验和之前用内置的 Node.js 发布密钥验证它。这可以防止被篡改的 `SHASUMS256.txt` 与匹配的恶意归档配对。下载归档的 SHA-256 校验和始终会在之后验证。
 
+如果 `SHASUMS256.txt.asc` 下载失败（例如被代理拦截），Vite+ 会从同一发布目录下载 `SHASUMS256.txt` 及其分离签名 `SHASUMS256.txt.sig`，并使用相同的密钥进行验证。如果两个签名文件都无法下载，安装会中止并列出每个失败文件及其 HTTP 状态码或网络错误。请在代理规则中放行这些文件，或将 `VP_NODE_DIST_MIRROR` 设置为受信任的镜像。一旦签名无效，安装会立即中止：Vite+ 不会尝试另一个文件，也不会回退到仅校验和验证。
+
 仅发布纯 `SHASUMS256.txt` 的自定义镜像（`VP_NODE_DIST_MIRROR`）会回退到仅校验和验证。确实发布了 `.asc` 的镜像仍会验证其签名，无效签名是硬错误。
 
 如果未来的密钥环或证书问题阻止下载，请设置 `VP_NODE_SKIP_SIGNATURE_VERIFY` 临时绕过 PGP 验证。SHA-256 校验和仍会验证，并且 Vite+ 在跳过签名检查时会打印警告：

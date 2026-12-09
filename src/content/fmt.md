@@ -1,6 +1,6 @@
 # 代码格式化（Format）
 
-`vp fmt` 使用 Oxfmt 格式化代码。
+`vp fmt` 和 `vp check` 使用 Vite+ 内置的 Oxfmt 版本。在项目中单独安装 `oxfmt` 不会更改该版本。
 
 ## 概览
 

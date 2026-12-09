@@ -70,6 +70,7 @@ import commitHooks from './commit-hooks.md?raw';
 import ideIntegration from './ide-integration.md?raw';
 import docker from './docker.md?raw';
 import troubleshooting from './troubleshooting.md?raw';
+import tls from './tls.md?raw';
 import upgrade from './upgrade.md?raw';
 import implode from './implode.md?raw';
 import resources from './resources.md?raw';
@@ -607,6 +608,12 @@ export const docs: Record<string, DocMeta> = {
     markdown: troubleshooting,
     group: 'reference',
   },
+  '/guide/tls': {
+    title: 'TLS 与 CA 证书',
+    description: '各平台信任存储、自定义企业 CA 证书与精简容器镜像的 TLS 配置。',
+    markdown: tls,
+    group: 'reference',
+  },
   '/resources': {
     title: '资源与社区',
     description: '官方链接、核心组件与赞助。',
@@ -754,6 +761,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { path: '/guide/cli', label: '命令行参考' },
       { path: '/guide/troubleshooting', label: '故障排查' },
+      { path: '/guide/tls', label: 'TLS 与 CA 证书' },
       { path: '/resources', label: '资源与社区' },
     ],
   },

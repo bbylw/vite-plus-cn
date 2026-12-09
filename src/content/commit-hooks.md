@@ -12,7 +12,7 @@ Vite+ 无需额外工具即可支持提交钩子和暂存文件检查。
 - `vp config` 安装分发器（未被禁用时）并更新智能体集成
 - `vp staged` 对当前在 Git 中暂存的文件运行检查
 
-如果你使用 [`vp create`](/guide/create) 或 [`vp migrate`](/guide/migrate)，Vite+ 会提示你为项目自动完成这项设置。
+如果你使用 [`vp create`](/guide/create) 或 [`vp migrate`](/guide/migrate)，Vite+ 会提示你为项目自动完成这项设置。当 `prepare` 和 `postinstall` 都尚未运行 `vp config` 时，私有 Yarn 2+ 项目会向 `postinstall` 添加 `vp config || true`，其他项目则会向 `prepare` 添加 `vp config`。
 
 ### 快速开始
 
@@ -23,7 +23,7 @@ vp hooks enable
 # 查看此克隆中哪些内容处于启用状态
 vp hooks status
 
-# 在此克隆中关闭钩子（在 npm install / prepare 后仍然有效）
+# 在此克隆中关闭钩子（在依赖安装后仍然有效）
 vp hooks disable
 
 # 重新开启
@@ -92,6 +92,8 @@ vp hooks enable --replace-husky --hooks-dir .custom-hooks
 
 你也可以设置 `VP_GIT_HOOKS=0`，从 `prepare` 或 `postinstall` 等生命周期脚本中禁用钩子安装。
 
+当环境中未安装 Git 时（例如在 Alpine 或 `node:*-slim` 容器镜像中），`vp config` 会打印 `skip install (git command not found)`、跳过分发器安装并以退出码 0 退出，从而避免 `prepare` 脚本导致依赖安装失败。而 `vp hooks enable`、`vp hooks disable` 和 `vp hooks status` 在该环境下会以退出码 1 退出。
+
 项目自有的钩子脚本（例如 `.vite-hooks/pre-commit`）应提交到仓库。`.vite-hooks/_` 下生成的分发器和 shim 会被忽略，并由 `vp config` 或 `vp hooks enable` 重新创建。这两个命令都不会创建或修改项目钩子脚本或暂存文件配置。
 
 ### `vp staged`
@@ -131,6 +133,8 @@ export default defineConfig({
 
 这是 Vite+ 的默认做法，在大多数项目中应取代单独的 `lint-staged` 配置。在 `vp create` 期间选择启用钩子时，Vite+ 会同时生成此配置和对应的 pre-commit 钩子。在 `vp migrate` 期间，会保留现有钩子策略，仅当未发现现有钩子策略时才引入默认配置。由于 `vp staged` 从 `vite.config.ts` 读取配置，你的暂存文件检查与代码检查、格式化、测试、构建及任务运行器配置都集中在同一处。
 
+`vp staged` 会尽可能在不求值配置的情况下直接读取字面量命令。对于动态规则，它会运行配置函数并将任务函数传递给 `lint-staged`。两种情况下都会跳过 Vite 插件钩子。如果规则是由插件提供的，请将其迁移到导出的 [`staged` 配置块](/config/staged)中。设置 `VP_SKIP_STATIC_CONFIG=1` 可强制求值配置，但不会启用插件钩子。
+
 ## 在特定环境中禁用钩子
 
 已安装的钩子会在每次运行时检查环境，因此你可以按机器或按进程禁用它们，而无需卸载任何内容。当提交发生在开发环境之外时（例如通过扁平文件 CMS 或其他进程），这很有用。
@@ -162,7 +166,7 @@ export VP_GIT_HOOKS=0
 
 ## 移除提交钩子
 
-要在此克隆中停止使用 Vite+ 钩子分发器（并避免 `prepare` / `vp config` 重新安装它）：
+要在此克隆中停止使用 Vite+ 钩子分发器（并避免 `vp config` 重新安装它）：
 
 ```bash
 vp hooks disable
@@ -191,7 +195,7 @@ vp hooks enable
 ```bash
 git config --unset core.hooksPath
 rm -rf .vite-hooks/_
-# 可选：阻止 prepare/vp config 在此克隆中重新安装
+# 可选：阻止 vp config 在此克隆中重新安装
 git config --local vp.hooks.disabled true
 # 可选：记住的钩子目录（由 enable/disable 设置）
 # git config --local vp.hooks.dir .vite-hooks

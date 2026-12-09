@@ -1,6 +1,6 @@
 # 代码检查（Lint）
 
-`vp lint` 使用 Oxlint 检查代码。
+`vp lint` 和 `vp check` 使用 Vite+ 内置的 Oxlint 版本。在项目中单独安装 `oxlint` 不会更改该版本。
 
 ## 概览
 

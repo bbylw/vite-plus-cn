@@ -43,6 +43,43 @@ export default defineConfig({
 });
 ```
 
+### 插件
+
+在 `vite.config.ts` 的 `pack.plugins` 中添加 [tsdown 插件](https://tsdown.dev/advanced/plugins#how-to-use-plugins)。如果还想复用 `vp dev` 和 `vp build` 使用的顶层 `plugins` 数组，请运行 `vp pack --from-vite`。
+
+```ts [vite.config.ts]
+import SomePlugin from 'some-plugin';
+import { defineConfig } from 'vite-plus';
+
+export default defineConfig({
+  pack: {
+    plugins: [SomePlugin()],
+  },
+});
+```
+
+如需延迟插件初始化，可在 `pack.plugins` 中使用 [`lazyPlugins`](/guide/troubleshooting#重量级插件导致配置加载缓慢)。例如 `plugins: lazyPlugins(() => [SomePlugin()])` 仅在 tsdown 加载打包插件时才创建插件实例，无论是否传入 `--from-vite` 均生效。
+
+> [!TIP]
+> **何时使用 getter**
+>
+> 使用上面的数组写法时，只要有命令加载 `vite.config.ts`，`SomePlugin()` 就会执行。如果它在初始化时会执行耗时操作（例如扫描文件），可以使用 getter 将其推迟到读取 `pack.plugins` 时再执行，从而让 `vp lint` 等命令加载配置时不必创建该插件：
+>
+> ```ts [vite.config.ts]
+> import SomePlugin from 'some-plugin';
+> import { defineConfig } from 'vite-plus';
+>
+> export default defineConfig({
+>   pack: {
+>     get plugins() {
+>       return [SomePlugin()];
+>     },
+>   },
+> });
+> ```
+>
+> 静态导入仍会随配置文件一起加载；每次读取 `pack.plugins` 都会再次调用 `SomePlugin()`；如果使用 `mergeConfig` 合并两个 `pack` 配置块，合并过程也可能提前触发初始化。
+
 ## 声明文件
 
 启用 `dts` 后，tsdown 会选择声明生成器。它会使用项目的 `typescript`，或在 tsconfig 启用 `isolatedDeclarations` 时使用 Oxc。
@@ -89,3 +126,20 @@ export default defineConfig({
 ## CSS 打包
 
 `vp pack` 可以为你的入口转换并打包 CSS（包括 CSS Modules 与 [Lightning CSS](https://lightningcss.dev/) 优化）。该支持已内置在 Vite+ 中，因此你不需要单独安装 `@tsdown/css` 或 `lightningcss`，开箱即可使用。
+
+## 静态资源导入
+
+`vp pack` 不处理 Vite 的资源导入查询参数（如 `?raw` 和 `?url`），因此像 `./icon.svg?raw` 这样的导入会导致构建失败。CSS `?inline` 导入则可通过内置的 CSS 支持正常工作。
+
+如需将文件作为字符串导入，请将 [`unplugin-raw`](https://github.com/unplugin/unplugin-raw) 添加到 [`pack.plugins`](#插件)：
+
+```ts [vite.config.ts]
+import Raw from 'unplugin-raw/rolldown';
+import { defineConfig } from 'vite-plus';
+
+export default defineConfig({
+  pack: {
+    plugins: [Raw()],
+  },
+});
+```

@@ -25,7 +25,7 @@ vp update -g
 | `-P, --prod`                | 选择生产依赖。                                          |                                                                             |
 | `-i, --interactive`         | 交互模式。                                              |                                                                             |
 | `--no-optional`             | 排除 optionalDependencies。                             |                                                                             |
-| `--no-save`                 | 请求原生的 no-save 行为。                               |                                                                             |
+| `--no-save`                 | 不更新 `package.json` 中的依赖版本范围。                |                                                                             |
 | `--workspace`               | 仅更新工作区中可用的依赖。                              |                                                                             |
 
 ## 兼容性
@@ -56,6 +56,8 @@ vp update -g
 | `--workspace`               | 否                | 是   | 否           | 否                                | 否             |      |
 
 在 npm 上要更改依赖声明的范围，请使用 [add](/guide/package-management/add) 并传入新的版本 spec。Yarn Modern 遵循项目级更新语义。不带 `--latest` 的递归模式会重新解析现有范围，而不改写清单；与 `--latest` 组合时则使用普通的 `yarn up`。
+
+在 Yarn 3 及更高版本上，不带参数运行 `vp update` 的效果等同于 `vp update -r`。在 `--` 后传入原生参数会禁用此默认行为。
 
 ## 原生选项
 

@@ -2,6 +2,8 @@
 
 你可以在 `vite.config.ts` 的 `run` 字段下配置 Vite Task。有关使用 Vite+ 运行脚本与任务的更多信息，请参阅 [`vp run`](/guide/run)。
 
+`vp run` 会读取你导出的 `run` 设置，包括异步配置函数返回的值。Vite 插件钩子无法添加或修改任务。如果有插件定义了你的任务，请将其迁移到 `run.tasks`。
+
 ```ts [vite.config.ts]
 import { defineConfig } from 'vite-plus';
 
@@ -56,6 +58,11 @@ export default defineConfig({
 ```
 
 `cache: true` 同时启用任务缓存和脚本缓存，`cache: false` 则同时禁用两者。
+
+启用缓存的 `package.json` 脚本使用默认缓存设置。脚本无法配置 `cache.env` 或 `cache.untrackedEnv`，因此命令仅会继承[默认未追踪环境变量](#cacheuntrackedenv)。使用[协同追踪](/guide/automatic-data-tracking)的工具仍会追踪它们主动上报的变量——例如启用缓存的 `vp build` 脚本会自动追踪 `VITE_*` 和 `NODE_ENV`，因此可以继续留在 `package.json` 中。如果命令必须直接继承其他环境变量，请将该命令从 `package.json` 迁移到显式声明了 `command` 的[任务](#runtasks)中。
+
+> [!WARNING]
+> 不要缓存会产生副作用的 `package.json` 脚本（如 `publish` 或 `deploy`）。在缓存命中时，Vite Task 会跳过命令执行并重放其终端输出。运行这类脚本请使用 `vp run --no-cache <script>`，或将其定义为设置 [`cache: false`](#cache) 的任务。
 
 > [!WARNING]
 > 该选项只能在工作区根目录的 `vite.config.ts` 中设置。在包的配置中设置会导致错误。
@@ -301,7 +308,7 @@ tasks: {
 
 如果某个变量的值会影响任务结果，请不要将其放入 `untrackedEnv`。如果某个缓存上报工具通过[自动追踪](/guide/automatic-data-tracking)覆盖了该变量，请同时将其从 `env` 和 `untrackedEnv` 中省略。
 
-常见的系统、工具以及 `VP_*` 环境变量默认以未追踪方式透传。完整列表请参阅 [`DEFAULT_UNTRACKED_ENV`](https://github.com/voidzero-dev/vite-task/blob/69ff9fcbde1bff9ec05b733dddcd86972cbc9eb9/crates/vt_graph/src/config/mod.rs#L469) 与 [`vp_untracked_env_vars`](https://github.com/voidzero-dev/vite-plus/blob/main/packages/cli/binding/src/cli/mod.rs#L270)。
+常见的系统、工具以及 `VP_*` 环境变量默认以未追踪方式透传。完整列表请参阅 [`DEFAULT_UNTRACKED_ENV`](https://github.com/voidzero-dev/vite-task/blob/ddfa02ff8ea7eaf535b215db7f3e1b622201943f/crates/vt_graph/src/config/mod.rs#L473) 与 [`vp_untracked_env_vars`](https://github.com/voidzero-dev/vite-plus/blob/main/packages/cli/binding/src/cli/mod.rs#L270)。
 
 默认列表不包含平台、容器或凭据变量，如 `GITHUB_*`、`VERCEL_*`、`NEXT_*`、`DOCKER_*` 或 `*_TOKEN`。如果任务会读取其中某个变量：若其值会影响任务结果，请添加到 `env`；若不影响，请添加到 `untrackedEnv`。
 

@@ -88,7 +88,7 @@ export default defineConfig({
 
 当 `vite.config.ts` 在顶层导入插件时，每个命令都会评估它们，包括 `vp lint`、`vp fmt`、编辑器集成和长期运行的后台进程。这会使配置加载变慢，并可能触发插件设置的副作用，例如读取文件、启动监视器或连接服务。
 
-使用 `lazyPlugins`，在 vite-plus 仅为了读取元数据块（`lint`、`fmt`、`check`、`staged`、`pack`、`create`、`run`/`cache` 任务查找以及编辑器工具）而加载配置时跳过插件工厂。插件仍会在 Vite 实际运行时加载，包括 `dev`、`build`、`test`、`preview`，以及你自己的脚本启动的任何构建（`vp run` 任务、`vp exec`）：
+在顶层 `plugins` 数组中使用 `lazyPlugins`，可以在命令仅从配置文件读取设置时跳过插件初始化。`vp dev`、`vp build`、`vp test` 和 `vp preview` 等命令仍会加载这些插件：
 
 ```ts [vite.config.ts]
 import myPlugin from 'vite-plugin-foo';
@@ -99,7 +99,9 @@ export default defineConfig({
 });
 ```
 
-对于应延迟导入的重量级插件，请结合动态 `import()`：
+默认情况下，`vp pack` 会跳过这些顶层插件，但仍会加载 [`pack.plugins`](/guide/pack#插件) 中的延迟插件。使用 `vp pack --from-vite` 可同时加载两组插件。
+
+如需延迟导入本身，请在回调内部使用动态 `import()`：
 
 ```ts [vite.config.ts]
 import { defineConfig, lazyPlugins } from 'vite-plus';

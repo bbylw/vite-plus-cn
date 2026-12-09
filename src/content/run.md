@@ -59,6 +59,17 @@ Select a task (↑/↓, Enter to run, type to search):
 
 如果项目定义了对应的脚本或任务，请用 `vp run <name>` 来运行它。例如，当项目中有 `"dev": "astro dev"` 脚本时，`vp run dev` 会启动 Astro，而 `vp dev` 会忽略该脚本并启动 Vite。
 
+## 传递参数
+
+将运行器选项放在任务名**之前**，将任务参数放在任务名**之后**：
+
+```bash
+vp run --dry-run build    # 预览构建计划而不实际运行
+vp run test --runInBand   # 将 --runInBand 传给上面的 Jest 脚本
+```
+
+与 [`vp create`](/guide/create#模板选项) 不同，`vp run` 在任务名之后不需要 `--` 分隔符。如果你写成 `vp run test -- --runInBand`，脚本会同时收到 `--` 和 `--runInBand`。
+
 ## 缓存
 
 `package.json` 脚本默认不缓存。使用 `--cache` 启用缓存：
@@ -377,8 +388,8 @@ vp run --dry-run -r build
 
 `--json` 打印 JSON 而非文本，供脚本与智能体使用：
 
-- `vp run --json` 不带任务或其他标志时，打印工作区中的每个包与任务，并解析每个任务的 `dependsOn`，不运行任何内容。参见[任务图 schema](https://github.com/voidzero-dev/vite-task/blob/69ff9fcbde1bff9ec05b733dddcd86972cbc9eb9/crates/vt/schemas/task-graph.json)。
-- `vp run --dry-run --json build` 打印一次运行的计划：它会运行哪些任务、每个任务等待哪些任务、每一步的命令，以及每一步是否会命中缓存。带任务名时，`--json` 只能与 `--dry-run` 一起使用。参见[运行计划 schema](https://github.com/voidzero-dev/vite-task/blob/69ff9fcbde1bff9ec05b733dddcd86972cbc9eb9/crates/vt/schemas/run-plan.json)。
+- `vp run --json` 不带任务或其他标志时，打印工作区中的每个包与任务，并解析每个任务的 `dependsOn`，不运行任何内容。参见[任务图 schema](https://github.com/voidzero-dev/vite-task/blob/ddfa02ff8ea7eaf535b215db7f3e1b622201943f/crates/vt/schemas/task-graph.json)。
+- `vp run --dry-run --json build` 打印一次运行的计划：它会运行哪些任务、每个任务等待哪些任务、每一步的命令，以及每一步是否会命中缓存。带任务名时，`--json` 只能与 `--dry-run` 一起使用。参见[运行计划 schema](https://github.com/voidzero-dev/vite-task/blob/ddfa02ff8ea7eaf535b215db7f3e1b622201943f/crates/vt/schemas/run-plan.json)。
 
 加上 `-v` 或 `-vv` 可查看更多细节：
 

@@ -62,8 +62,17 @@ FROM debian:bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 
+# 官方 Node.js Linux 构建自 25.0.0 起开始加载 libatomic.so.1
+# (nodejs/node#60790)，Debian slim 镜像默认不包含它。
+# 对于 Node.js 24 及更早版本，这一步是无害的。
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends libatomic1 \
+  && rm -rf /var/lib/apt/lists/*
+
 # 来自 .node-version 的确切 Node.js（官方、经过签名验证的构建）。
 COPY --from=build /tmp/node /usr/local/bin/node
+# 如果该镜像无法启动 Node.js（缺少共享库），让构建尽早失败。
+RUN node --version
 
 COPY --from=build /app/dist ./dist
 COPY --from=deps /app/node_modules ./node_modules
@@ -84,7 +93,24 @@ CMD ["node", "dist/server.js"]
 > [!TIP]
 > **进一步缩小**
 >
-> 对于无 shell、最小 CVE 的运行时，请将运行时基础镜像替换为 distroless（`gcr.io/distroless/cc`），并保留向量形式的 `ENTRYPOINT`。它基于 glibc，因此复制的 Node.js 二进制仍然兼容。
+> 对于无 shell、最小 CVE 的运行时，可使用 distroless（`gcr.io/distroless/cc-debian13`）作为运行时基础镜像。它基于 glibc，因此复制的 Node.js 二进制仍然兼容。由于它没有 shell 和包管理器，无法运行 `apt-get` 步骤。请用以下内容替换运行时阶段顶部（从 `FROM` 行到 `node --version` 检查），并保留该阶段的其余部分：
+>
+> ```dockerfile [Dockerfile]
+> FROM gcr.io/distroless/cc-debian13 AS runtime
+> WORKDIR /app
+> ENV NODE_ENV=production
+>
+> # distroless 没有 apt-get，因此从构建阶段复制 libatomic.so.1。
+> # 通配符可匹配 x86_64 或 aarch64 库目录。
+> COPY --from=build /usr/lib/*-linux-gnu/libatomic.so.1 /usr/lib/
+>
+> # 来自 .node-version 的确切 Node.js（官方、经过签名验证的构建）。
+> COPY --from=build /tmp/node /usr/local/bin/node
+> # 使用 exec 形式，因为镜像中没有 shell。
+> RUN ["/usr/local/bin/node", "--version"]
+> ```
+>
+> 工具链镜像包含 `libatomic.so.1`，因此构建阶段可以提供它。`CMD` 已采用 exec 形式，这正是无 shell 镜像所要求的。
 
 ## 生产环境：静态 SPA / SSG
 
@@ -169,4 +195,6 @@ docker run --rm -it -v "$PWD:/app" -w /app ghcr.io/voidzero-dev/vite-plus vp bui
 - **非 root 用户**：镜像以非 root 的 `vp` 用户运行，因此请如所示使用 `COPY --chown=vp:vp ...` 复制源代码。否则，`COPY` 会写入 root 拥有的文件，`vp install` 无法更新它们（权限被拒绝）。`vp` 用户拥有免密码 `sudo`，用于偶尔需要 root 的步骤（安装额外 apt 包或 `playwright install --with-deps`），因此你很少需要切换镜像用户。生产运行时阶段是独立的、不含 vp 的基础镜像，因此这种便利不会延伸到部署的镜像中。
 - **原生插件**：镜像包含 C/C++ 构建工具链（`build-essential`、`python3`），因此诸如 `better-sqlite3` 的原生依赖会在 `vp install` 期间编译。
 - **glibc**：镜像基于 glibc，因此使用官方的、经过签名验证的 Node.js 构建。
-- **自定义基础镜像**：要将 `vp` 添加到自己的基础镜像，请运行安装程序：`curl -fsSL https://vite.plus | bash`（设置 `VP_VERSION` 以固定版本）。
+- **libatomic**：官方 Node.js Linux 构建自 Node.js 25.0.0 起开始加载 `libatomic.so.1`（[BUILDING.md](https://github.com/nodejs/node/blob/v26.14.0/BUILDING.md#official-binary-platforms-and-toolchains)、[nodejs/node#60790](https://github.com/nodejs/node/issues/60790)）。在缺少该库的基础镜像上，`node` 会报错退出：`error while loading shared libraries: libatomic.so.1`。工具链镜像已包含该库，运行时阶段也会安装它。Node.js 24 及更早版本不会加载它。若想验证你的 Node.js 版本是否需要这一步，可将其移除：如果缺少该库，`node --version` 检查会让构建失败。
+- **CA 证书**：在不含 `ca-certificates` 包的基础镜像（如 `debian:bookworm-slim`）上，`vp` 会使用其内置的 Mozilla 根证书验证 HTTPS。请参阅 [TLS 与 CA 证书](/guide/tls#不含-ca-证书的容器镜像)。
+- **自定义基础镜像**：要将 `vp` 添加到自己的基础镜像，请运行安装程序：`curl -fsSL https://vite.plus | bash`（设置 `VP_VERSION` 以固定版本）。如果基础镜像没有 `libatomic`，也请一并安装（Debian/Ubuntu 为 `libatomic1`，Fedora/RHEL 为 `libatomic`）：缺少它时安装程序仍可完成，但 Node.js 25 及更高版本将无法启动。

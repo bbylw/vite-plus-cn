@@ -22,7 +22,7 @@
 - `--full` 会检查现有的 Renovate 配置是否包含 `group:vitePlus` 预设。参见[依赖机器人](/guide/upgrade-project#依赖机器人)。
 - `--hooks`、`--agent` 与 `--editor` 可在不加 `--full` 的情况下选择执行单个设置操作。
 
-当默认升级跳过了本应执行的设置操作时，它会打印一条提示，建议运行 `vp migrate --full`。全新的（非 Vite+）项目始终执行完整迁移。
+当默认升级跳过了本应执行的设置操作时，它会打印一条提示，建议运行 `vp migrate --full`。而 `--full` 会以警告保留的运行器用法（例如执行类型检查的 ts-node 命令或 `require('ts-node').register()` 调用）不会触发该提示。全新的（非 Vite+）项目始终执行完整迁移。
 
 ## Oxlint JSON 继承
 
@@ -92,7 +92,7 @@ The selected TypeScript version does not support tsgo. Install `typescript@7.1.0
 请按与迁移相同的步骤手动修改：
 
 1. 在 pack 配置中，将 `dts.tsgo: true` 替换为 `dts.generator: 'tsgo'`。
-2. 找到 `vp pack` 加载的 `typescript`——即从已安装的 `@voidzero-dev/vite-plus-core` 解析出的那个，通常位于工作区根目录。在 pnpm 下，自行声明了 `vite-plus` 和 `typescript` 的包会加载它自己的编译器。
+2. 找到 `vp pack` 加载的 `typescript`——即从已安装的 `@voidzero-dev/vite-plus-core` 解析出的那个，通常位于工作区根目录。在 pnpm 下，自行声明了 `vite-plus` 和 `typescript` 的包会加载它自己的编译器，即使由 `vp run` 启动其 `vp pack` 时也是如此。
 3. 如果没有任何内容需要经典 TypeScript API，请将该包中的 `typescript` 升级到 7.1 或更高版本，并保留 `generator: 'tsgo'`。
 4. 如果导入 `typescript` 的代码、`knip` 或 TypeDoc 等工具，或者库的 peer 范围需要 TypeScript 6 或更早版本，请保留该版本并将 `generator: 'tsgo'` 改为 `generator: 'tsc'`。
 5. 当没有脚本运行 `tsgo` 且没有代码导入它时，移除 `@typescript/native-preview`。
@@ -286,6 +286,19 @@ Vite+ 捆绑了 Oxlint，因此迁移会移除独立的 `oxlint` 依赖。你自
 
 当源码、包导入别名或已构建的插件仍引用 `@oxlint/plugins` 时，清理会保留对它的开发依赖。这也包括 `dist`、`build` 和 `out` 等目录中被忽略的输出。
 
+### esbuild 压缩
+
+Vite 8 不再安装 esbuild，因此升级后 `build.minify: 'esbuild'` 和 `build.cssMinify: 'esbuild'` 会导致构建失败。迁移工具会在 `vite.config.*` 的顶层以及 `environments.<name>.build` 下查找这些值，并询问如何处理：
+
+- **切换**（默认选项，也是 `--no-interactive` 下的唯一选择）：迁移将每个值设为 `true`，使 Vite 8 使用 Oxc 压缩 JavaScript、使用 Lightning CSS 压缩 CSS。
+- **保留 esbuild**：迁移将 `esbuild` 添加到 `devDependencies` 并保持配置不变。
+
+内置压缩器不会读取 `esbuild` 选项中的 esbuild 压缩设置。Oxc 会忽略 `esbuild.drop` 和 `esbuild.pure` 等设置，Lightning CSS 会忽略 `esbuild.charset` 和 `esbuild.legalComments`。当切换改变了使用了这些设置的构建的压缩器时，迁移会在警告中逐一列出它们。这涵盖了从其他包导入被切换配置的项目、另一个环境保留了 esbuild 的配置，以及仅在使用 esbuild 压缩时由插件添加的设置。警告还会列出如果你选择保留 esbuild 时需要重新设置的值。请将 JavaScript 相关设置迁移到 `build.rolldownOptions.output.minify`、检查 CSS 输出，或保留 esbuild。`esbuild.supported` 会阻止 esbuild 输出被禁用的语法，而 Oxc 会根据 `build.target` 降级语法，因此请用 `build.target` 替代。esbuild 会在压缩后把 `esbuild.banner` 和 `esbuild.footer` 添加到每个 chunk，请改用 `build.rolldownOptions.output.postBanner` 和 `postFooter`。切换后，Vite 仅对 TypeScript 和 JSX 模块应用 `esbuild.define`，请改用顶层 `define` 选项。无论设置来自配置还是插件，即使其值与 Vite 默认值（如 `legalComments: 'none'`）相同，都会被计入。
+
+如果项目在其自身的 `package.json` 或工作区根目录中声明了 `esbuild`，迁移不会编辑其配置，因为它的构建仍可正常工作；但如果该项目导入了被迁移切换的配置，它仍会收到设置警告。迁移仅编辑无需执行配置即可读取的字面量值，并在可能中止迁移的步骤（例如内联 tsup 配置）之后执行这些编辑，以确保重新运行时仍能找到这些值。它会在切换前后分别解析每个 Vite 配置并比较各环境的压缩器，并在重新解析任何配置之前先完成所有工作区包的值切换，因为一个配置可能导入另一个配置。
+
+切换之后，迁移会像 `vp build` 一样在生产模式下解析每个配置。如果解析后的配置仍通过其他方式选择了 esbuild（例如基于 `mode` 的三元表达式、返回构建选项的辅助函数，或环境继承的 `build` 选项），迁移会发出警告并将该值留给你自行修改。迁移读取的是每个环境实际生效的值，因此被所有环境覆盖的顶层值不会触发警告。警告会指明 `build.minify`，或在仅特定环境选择了 esbuild 时指明环境路径（例如 `environments.client.build.minify`）。当 `package.json` 中的脚本运行 `vite build --ssr` 时，迁移也会在独立进程中按该构建方式解析配置，并检查其创建的 SSR 环境。
+
 ### 永不重写的内容
 
 - `declare module 'vitest'` 与 `declare module '@vitest/browser*'`：模块增强必须保留上游模块标识。
@@ -323,6 +336,8 @@ Vite+ 捆绑了 Oxlint，因此迁移会移除独立的 `oxlint` 依赖。你自
 | `dotenv -e .env.test -- bunx --bun oxlint --type-aware` | `dotenv -e .env.test -- bunx --bun vp lint --type-aware` |
 
 无关的 `bunx` 命令以及其他包执行器形式保持不变。
+
+当迁移查找待迁移的 tsx、oxnode 和 ts-node 用法以及重写其 shebang 时，会跳过 `.gitignore` 排除的目录（例如 vendored `bower_components`）。但在移除运行器的 `devDependency` 之前仍会读取这些目录，因为被忽略的文件（如构建输出）可能仍在加载该运行器。
 
 ### tsx 到 `vpx`
 
@@ -437,7 +452,14 @@ Vite+ 捆绑了 Oxlint，因此迁移会移除独立的 `oxlint` 依赖。你自
   - pnpm 12.17.0 及更高版本：添加 override `'vite-plugin-foo>vite:peer': '*'`。pnpm 在该版本弃用了 `peerDependencyRules`。
   - 更早的 pnpm 版本：添加规则 `allowedVersions: { 'vite-plugin-foo>vite': '*' }`。
 
-  迁移只移除裸 `vite` 键，因此这两种形式都会保留。
+  迁移只移除裸 `vite` 和 `vitest` 键，因此这两种形式都会保留。
+
+**Vitest peer 规则。** `vitest` peer 规则此前用于接受已移除的 `@voidzero-dev/vite-plus-test` 包装器的版本。现在受管的 `vitest` 就是内置版本的真实 `vitest` 包，因此该规则已无作用。
+
+- 迁移不会将 `vitest` 添加到 `peerDependencyRules.allowAny` 或 `peerDependencyRules.allowedVersions`，即使工作区直接使用 Vitest 也是如此。
+- 迁移会从 `allowAny` 中移除 `vitest`，并在 `allowedVersions.vitest` 的值为 `'*'` 时将其移除（即使是手动编写的条目）。其他 `allowedVersions.vitest` 范围（如 `'4 || 5'`）会保留。迁移摘要会列出被移除的规则。
+- 直接使用 Vitest 的工作区会保留 `vitest@*` override。pnpm [会将 overrides 应用于 peer 依赖](https://pnpm.io/settings/dependency-resolution#overriding-peer-dependencies)，因此它会用内置版本替换声明的 `vitest` peer 范围（如 `^4.0.0`），从而在不发出警告的情况下接受内置 Vitest，即使某个包并不支持它。安装无警告并不代表兼容：请检查每个 Vitest 插件 `package.json` 中的 `vitest` peer 范围。
+- 在没有该 override 的工作区中，如果某个包的 `vitest` peer 范围排除了内置 Vitest，会产生 peer 警告。请更新该包，或按上面 `vite` 的相同形式仅放宽该包的 peer 范围（例如 `'vitest-plugin-foo>vitest:peer': '*'`）。
 
 **其他规则。**
 
@@ -467,4 +489,6 @@ Vite+ 捆绑了 Oxlint，因此迁移会移除独立的 `oxlint` 依赖。你自
 
 - 检查每个 Vite 配置是否存在与 Rolldown 不兼容的模式（如 `manualChunks`）。发现的内容会作为警告报告；配置不会被改动。
 - 依赖会重新安装一次以刷新锁文件。如果安装失败，迁移会报告错误并以非零状态退出。
+- 在这些安装过程中，项目的生命周期脚本仍会运行，但来自 `prepare` 或 `postinstall` 的 `vp config` 调用不会执行任何操作，且 Husky 会跳过安装（`HUSKY=0`）。迁移会自行应用 Git 钩子与代理文件选择，因此[普通升级](#升级与完整安装)、`--no-hooks` 和 `--no-agent` 会保持钩子、`core.hooksPath` 和代理文件不变。
+- 当包管理器跳过仍需审批的依赖构建脚本时，摘要会一次性列出这些包及审批命令：pnpm、npm 和 Bun 为 `vp pm approve-builds`，Yarn 为 `dependenciesMeta`。列表中不包含迁移已移除或已批准的包，且迁移仍会成功完成。
 - 迁移成功后，`vp fmt` 会对迁移期间变更的文件运行，排除在 Git 工作树中本就已脏的路径。Oxfmt 会选择受支持的格式；非 Git 项目保留全项目格式化。项目仍使用 Prettier 时会跳过格式化。格式化器失败会作为警告报告，以便迁移结果与手动格式化命令仍然可用。

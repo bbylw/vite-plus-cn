@@ -9,7 +9,7 @@ Vite+ 通过编辑器专用设置支持 VS Code、Zed 和 JetBrains IDE，`vp cr
 - `Oxc`，通过 `vp check` 提供格式化和代码检查
 - `Vitest`，通过 `vp test` 运行测试
 
-当你创建或迁移项目时，Vite+ 会询问是否要为 VS Code 写入编辑器配置。`vp create` 还会将 `npm.scriptRunner` 设置为 `vp`，以便 VS Code 的 NPM Scripts 面板通过 Vite+ 任务运行器运行脚本。对于已迁移或现有项目，你可以手动添加此设置（见下文）。
+当你创建或迁移项目时，Vite+ 会询问是否要为 VS Code 写入编辑器配置。
 
 你也可以手动设置 VS Code 配置：
 
@@ -38,15 +38,13 @@ Vite+ 通过编辑器专用设置支持 VS Code、Zed 和 JetBrains IDE，`vp cr
 
 这为项目提供了共享的默认格式化器，并启用 Oxc 支持的保存时修复操作。语言专用覆盖块（`[javascript]`、`[typescript]` 等）是必需的，因为 VS Code 会优先使用用户级别的 `[language]` 设置，而不是工作区级别的 `editor.defaultFormatter`——没有它们，全局 Prettier 配置会静默接管。设置 `oxc.disableNestedConfig` 和 `oxc.fmt.disableNestedConfig` 可防止嵌套的 Oxlint 和 Oxfmt 配置偏离根 Vite+ 配置。Vite+ 使用 `formatOnSaveMode: "file"`，因为 Oxfmt 不支持部分格式化。
 
-要让 VS Code 的 NPM Scripts 面板通过 `vp` 运行脚本，请将以下内容添加到 `.vscode/settings.json`：
+如果 `vp` 已在你的 `PATH` 中，且你希望 VS Code 的 NPM Scripts 面板通过 `vp run` 运行脚本，请在 VS Code 设置或项目的 `.vscode/settings.json` 中设置脚本运行器：
 
 ```json [.vscode/settings.json]
 {
   "npm.scriptRunner": "vp"
 }
 ```
-
-`vp create` 会自动包含此设置，但 `vp migrate` 不会，因为现有项目可能有成员未在本地安装 `vp`。
 
 ## Zed
 
@@ -144,15 +142,12 @@ Vite+ 通过编辑器专用设置支持 VS Code、Zed 和 JetBrains IDE，`vp cr
         "javascript.nodejs.core.library.configured.version": "24.18.0", // Replace with your selected Node.js version
         "javascript.nodejs.core.library.typings.version": "24.13.3", // Replace with the version of @types/node that corresponds to your runtime (or omit if you don't want it)
         "javascript.preferred.runtime.type.id": "node",
-        "nodejs_interpreter_path": "$USER_HOME$/.local/share/vite-plus/bin/node",
         "nodejs_package_manager_path": "pnpm" // Replace with your package manager of choice
       }
     }]]>
   </component>
 </project>
 ```
-
-此路径假设使用默认 XDG 目录的全新 Unix 安装。在 Windows 上，请使用 `%LOCALAPPDATA%\vite-plus\bin\node.exe`。运行 `vp env current node` 检查解析后的 Node.js 版本和二进制路径。如果你使用自定义 `VP_HOME` 或 XDG 目录，或较旧的 Vite+ 安装，请将 `nodejs_interpreter_path` 更新为你的 Node.js shim 路径。
 
 ```xml [.idea/OxfmtSettings.xml]
 <?xml version="1.0" encoding="UTF-8"?>

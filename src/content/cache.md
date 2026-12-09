@@ -66,7 +66,7 @@ tasks: {
 
 ## 环境变量
 
-默认情况下，任务在干净的环境中运行。只有一小部分常见变量（例如 `PATH`、`HOME` 和 `CI`）会被传递。其他环境变量既对任务不可见，也不会包含在缓存指纹中。
+启用缓存时，任务和 `package.json` 脚本会在干净的环境中运行。只有一小部分常见变量（例如 `PATH`、`HOME` 和 `CI`）会被传递。其他环境变量既对任务不可见，也不会包含在缓存指纹中。禁用了缓存的任务和脚本（例如通过 `--no-cache`）会接收完整的环境变量。
 
 要把某个环境变量加入缓存键，请将其添加到 [`cache.env`](/config/run)。之后只要它的值发生变化，缓存就会失效：
 
@@ -83,6 +83,8 @@ tasks: {
 
 要把变量传递给任务但**不影响**缓存行为，请使用 [`cache.untrackedEnv`](/config/run)。这适用于 `CI` 或 `GITHUB_ACTIONS` 之类的变量：它们应在任务中可用，但不影响缓存行为。
 
+`package.json` 脚本无法设置 `cache.env` 或 `cache.untrackedEnv`。使用[协同追踪](/guide/automatic-data-tracking)的工具（如 `vp build`）仍会追踪它们主动上报的变量，因此启用缓存的 `vp build` 脚本不需要单独定义为任务。如果启用缓存的脚本中的命令必须直接继承其他环境变量，请将该命令从 `package.json` 迁移到显式声明了 `command` 的[任务](/config/run)中。任务名和脚本名不能重叠。
+
 关于通配符模式以及自动传递变量的完整列表，请参阅[运行配置](/config/run)。
 
 ## 缓存共享
@@ -93,12 +95,21 @@ Vite Task 的缓存基于内容。如果两个任务以相同的输入运行相�
 {
   "scripts": {
     "check": "vp lint && vp build",
-    "release": "vp lint && deploy-script"
+    "release": "vp lint && vp run deploy"
   }
 }
 ```
 
-在启用缓存的情况下（例如通过 `--cache` 或 [`run.cache.scripts: true`](/config/run)），先运行 `check` 意味着 `release` 中的 `vp lint` 步骤会立即命中缓存，因为两者对相同文件运行了相同的命令。
+```ts [vite.config.ts]
+tasks: {
+  deploy: {
+    command: 'deploy-script',
+    cache: false,
+  },
+}
+```
+
+在启用缓存的情况下（例如通过 `--cache` 或 [`run.cache.scripts: true`](/config/run)），先运行 `check` 意味着 `release` 中的 `vp lint` 步骤会立即命中缓存，因为两者对相同文件运行了相同的命令。`deploy` 任务设置了 `cache: false`，因此每次都会重新运行。
 
 ## 跨 CI 运行缓存
 
