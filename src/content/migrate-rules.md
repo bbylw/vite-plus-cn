@@ -24,6 +24,16 @@
 
 当默认升级跳过了本应执行的设置操作时，它会打印一条提示，建议运行 `vp migrate --full`。而 `--full` 会以警告保留的运行器用法（例如执行类型检查的 ts-node 命令或 `require('ts-node').register()` 调用）不会触发该提示。全新的（非 Vite+）项目始终执行完整迁移。
 
+## TanStack Router
+
+TanStack Router 会在每次构建时重新生成 `src/routeTree.gen.ts`。在 monorepo 中，`vp create` 和 `vp migrate` 会将每个应用的路径（例如 `apps/web/src/routeTree.gen.ts`）添加到根配置的 `fmt.ignorePatterns` 和 `lint.ignorePatterns` 中。对于已有的 Vite+ 工作区，请运行 `vp migrate --full`。自定义的路由树路径请手动添加到这两个列表中。
+
+如果 CLI 无法安全地添加根配置块，会显示警告：
+
+- 如果 `...shared` 之类的展开语法可能提供该配置块，请将相对于工作区的路径添加到共享配置中。
+- 如果根目录从 `vite` 导入 `defineConfig`，`vp create` 会保持其原样。要使用 Vite+ 选项，请导出普通对象，或在根目录安装 `vite-plus` 并导入其 `defineConfig`。
+- 新增的根配置块可能会覆盖包级设置（即使是没有名称的私有包）。若从应用目录运行检查，请将 `src/routeTree.gen.ts` 添加到应用的 `ignorePatterns`；若从根目录运行检查，请将包级设置移至[根配置 overrides](/guide/monorepo)并将工作区相对路径添加到根 `ignorePatterns`。
+
 ## Oxlint JSON 继承
 
 当 `.oxlintrc.json` 或 `.oxlintrc.jsonc` 使用 `extends` 时，`vp migrate` 会相对声明它的配置来解析每个文件路径。它会创建共享的 TypeScript 配置，并通过 `lint.extends` 导入它们，包括嵌套继承。Oxlint 会沿用既有的合并顺序、规则严重级别与 overrides。普通的 `vp lint` 无需 `-c` 标志即可使用迁移后的规则。

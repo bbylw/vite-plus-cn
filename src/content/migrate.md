@@ -8,6 +8,27 @@
 
 当你希望把一个现有项目交由 Vite+ 的默认配置接管、而不是手动逐个接入每个工具时，可以使用它。
 
+## 手动迁移清单
+
+请先运行 `vp migrate`，再将 `vite-plus` 添加到 `package.json`。在已经依赖 `vite-plus` 的项目上，`vp migrate` 只会执行[升级](/guide/migrate-rules#升级与完整安装)，而不会将 Oxlint 或 Oxfmt 配置迁入 `vite.config.ts`。
+
+如果你不通过 `vp migrate` 手动迁移，请覆盖以下每一项。[迁移规则](/guide/migrate-rules)对每一步都有完整说明。
+
+1. **依赖项：** 将 `vite-plus` 添加到 `devDependencies`。从 `devDependencies` 中移除 `oxlint`、`oxfmt` 和 `tsdown`（因为 Vite+ 已内置它们），并按以下各项替换它们的导入、配置和脚本。除非该包[直接需要 `vitest`](/guide/migrate-rules)，否则也应移除 `vitest`。
+2. **导入：** 在 `vite.config.ts` 中从 `vite-plus` 导入 `defineConfig`。将 `vitest` 导入改为 `vite-plus/test`，将 `vitest/*` 导入改为对应的 `vite-plus/test*` 导出，并将 `tsdown` 导入改为 `vite-plus/pack`。保持 `declare module 'vitest'` 类型增强不变。
+3. **配置：** 将 `.oxlintrc.json` 和 `.oxfmtrc.json` 中的所有规则、选项和忽略模式移入 `vite.config.ts` 的 `lint` 和 `fmt` 块中，并将 `tsdown.config.*` 中的选项移入 `pack` 块中（参见 [tsdown](#tsdown)）。然后删除这些旧配置文件。Vite+ 不会读取 `.oxlintrc.json` 或 `.oxfmtrc.json`。
+4. **导入检查：** 启用 Vite+ lint 规则，让 `vp lint` 报告任何残留的 `vitest` 导入：
+
+   ```ts
+   lint: {
+     jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
+     rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
+   },
+   ```
+
+5. **脚本：** 将 `vite` 改为 `vp dev`，`vite build` 改为 `vp build`，`vite preview` 改为 `vp preview`，`vitest` 改为 `vp test`，`oxlint` 改为 `vp lint`，`oxfmt` 改为 `vp fmt`，`tsdown` 改为 `vp pack`。保留原有参数。
+6. **验证：** 运行 `vp install`、`vp check` 和 `vp test`，然后应用运行 `vp build`，库运行 `vp pack`。
+
 ## 用法
 
 ```bash
@@ -106,9 +127,9 @@ vp migrate my-app
 
 使用目标 Vite+ 1.0 版本（或其预览构建）的 CLI，并使用兼容性指南中受支持的 Node.js 运行时。全局安装是可选的：
 - 已全局安装 vp 时，按 https://viteplus.dev/guide/upgrade 选择目标版本，并检查 `vp toolchain --global`。运行 `vp help` 与 `vp help migrate`，然后在工作区根目录运行 `vp migrate --no-interactive`。
-- 未安装全局 CLI 时，在工作区根目录通过包管理器运行目标 CLI。对于 1.10.0 版本，使用 `pnpm dlx --package=vite-plus@1.10.0 vp migrate --no-interactive` 或 `npx --package=vite-plus@1.10.0 vp migrate --no-interactive`。先运行带 `help migrate` 的同一命令（而不是 `migrate --no-interactive`）以阅读其帮助信息。这些命令会在不替换旧项目依赖的前提下拉取目标 CLI。
+- 未安装全局 CLI 时，在工作区根目录通过包管理器运行目标 CLI。对于 1.11.0 版本，使用 `pnpm dlx --package=vite-plus@1.11.0 vp migrate --no-interactive` 或 `npx --package=vite-plus@1.11.0 vp migrate --no-interactive`。先运行带 `help migrate` 的同一命令（而不是 `migrate --no-interactive`）以阅读其帮助信息。这些命令会在不替换旧项目依赖的前提下拉取目标 CLI。
 
-把 1.10.0 替换为预期的发布版本。如需预览版，使用其 PR 中的版本，并在 vp 命令之前向 pnpm 或 npx 传入 --registry=https://registry-bridge.viteplus.dev。
+把 1.11.0 替换为预期的发布版本。如需预览版，使用其 PR 中的版本，并在 vp 命令之前向 pnpm 或 npx 传入 --registry=https://registry-bridge.viteplus.dev。
 
 不要使用旧项目的 node_modules/.bin/vp 运行迁移。monorepo 请从工作区根目录迁移，以保证共享清单、catalog、overrides 与锁文件保持一致。
 
@@ -147,21 +168,21 @@ Vite+ 1.0 包含 Vitest 5 中的破坏性变更。请同时阅读 [Vite+ 兼容�
 
 ### 不安装全局 CLI
 
-使用满足 `^22.18.0 || ^24.11.0 || >=26.0.0` 的现有 Node.js 运行时。通过包管理器运行目标迁移工具，而不要先把它加入项目。对于 `1.10.0` 版本：
+使用满足 `^22.18.0 || ^24.11.0 || >=26.0.0` 的现有 Node.js 运行时。通过包管理器运行目标迁移工具，而不要先把它加入项目。对于 `1.11.0` 版本：
 
 **pnpm**
 
 ```bash
-pnpm dlx --package=vite-plus@1.10.0 vp migrate --no-interactive
+pnpm dlx --package=vite-plus@1.11.0 vp migrate --no-interactive
 ```
 
 **npm**
 
 ```bash
-npx --package=vite-plus@1.10.0 vp migrate --no-interactive
+npx --package=vite-plus@1.11.0 vp migrate --no-interactive
 ```
 
-把 `1.10.0` 替换为目标版本。如需预览版，使用其 PR 中的版本，并在 `vp` 命令之前向 `pnpm` 或 `npx` 传入 `--registry=https://registry-bridge.viteplus.dev`。请始终在 `--package` 中写明显式版本，以确保运行的是目标迁移工具，而不是旧的本地 CLI。
+把 `1.11.0` 替换为目标版本。如需预览版，使用其 PR 中的版本，并在 `vp` 命令之前向 `pnpm` 或 `npx` 传入 `--registry=https://registry-bridge.viteplus.dev`。请始终在 `--package` 中写明显式版本，以确保运行的是目标迁移工具，而不是旧的本地 CLI。
 
 迁移完成后，使用更新后的本地 CLI 完成依赖安装并验证：
 

@@ -388,8 +388,8 @@ vp run --dry-run -r build
 
 `--json` 打印 JSON 而非文本，供脚本与智能体使用：
 
-- `vp run --json` 不带任务或其他标志时，打印工作区中的每个包与任务，并解析每个任务的 `dependsOn`，不运行任何内容。参见[任务图 schema](https://github.com/voidzero-dev/vite-task/blob/ddfa02ff8ea7eaf535b215db7f3e1b622201943f/crates/vt/schemas/task-graph.json)。
-- `vp run --dry-run --json build` 打印一次运行的计划：它会运行哪些任务、每个任务等待哪些任务、每一步的命令，以及每一步是否会命中缓存。带任务名时，`--json` 只能与 `--dry-run` 一起使用。参见[运行计划 schema](https://github.com/voidzero-dev/vite-task/blob/ddfa02ff8ea7eaf535b215db7f3e1b622201943f/crates/vt/schemas/run-plan.json)。
+- `vp run --json` 不带任务或其他标志时，打印工作区中的每个包与任务，解析每个任务的 `dependsOn` 及其 `source`（`config` 表示 `run.tasks` 中的任务，`script` 表示 `package.json` 中的脚本），且不运行任何内容。参见[任务图 schema](https://github.com/voidzero-dev/vite-task/blob/1411dfa45bea832a8b90e1677d76b5d3f90f7aa5/crates/vt/schemas/task-graph.json)。
+- `vp run --dry-run --json build` 打印一次运行的计划：它会运行哪些任务、每个任务等待哪些任务、每一步的命令，以及每一步是否会命中缓存。带任务名时，`--json` 只能与 `--dry-run` 一起使用。参见[运行计划 schema](https://github.com/voidzero-dev/vite-task/blob/1411dfa45bea832a8b90e1677d76b5d3f90f7aa5/crates/vt/schemas/run-plan.json)。
 
 加上 `-v` 或 `-vv` 可查看更多细节：
 
@@ -453,6 +453,18 @@ vp run -r --parallel dev
 ```bash
 vp run -r --parallel --concurrency-limit 4 dev
 ```
+
+## 失败处理
+
+默认情况下，任务失败会停止整个运行：`vp run` 会终止仍在运行的其他任务，且不再启动新任务。传入 `--no-bail` 可在任务失败后继续运行其他任务：
+
+```bash
+vp run -r --no-bail test
+```
+
+使用 `--no-bail` 时，依赖于失败任务的任务不会运行，成功的任务会被缓存，且在其他任务完成后 `vp run` 仍会以非零状态码退出。
+
+如果不想每次都传入该标志，可以在工作区根目录的 `vite.config.ts` 中设置 [`run.bail: false`](/config/run#runbail)，或设置环境变量 `VP_RUN_BAIL=false`。传入 `--bail` 可重新在首次失败时停止。命令行标志的优先级高于 `VP_RUN_BAIL`，后者高于 `run.bail`。
 
 ## 附加参数
 

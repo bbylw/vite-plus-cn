@@ -20,6 +20,10 @@ vp create <template>
 vp create <template> -- <template-options>
 ```
 
+在现有 monorepo 之外，在包名提示处输入 `.` 即可在当前目录中创建项目。不输入直接按回车则会以建议的名称创建子目录。
+
+对于内置模板和随附的 `@org` 模板，输入 `.` 的效果与传入 `--directory .` 相同。如果当前文件夹名是有效的 npm 包名，CLI 会直接使用它；否则会自动生成一个名称。
+
 ### 不安装全局 CLI
 
 如果你还没有安装[全局 `vp`](/guide/global-cli)，Vite+ 提供了 `create-vite-plus` 包，可通过你的包管理器运行 `vp create`。
@@ -92,7 +96,7 @@ GitLab 模板必须来自 `gitlab.com` 上的公开仓库。
 
 ## 选项
 
-- `--directory <dir>` 将生成的项目写入指定的目标目录。只有内置模板和随附的 `@org` 模板支持该选项。
+- `--directory <dir>` 将生成的项目写入指定的目标目录。只有内置模板和随附的 `@org` 模板支持该选项。与 `--transition` 一起使用时，它指定要更新的现有包目录（相对于当前目录）。
 - `--keep-existing` 在已有文件的目录中搭建项目，且不覆盖任何现有文件。参见[已有目录](#已有目录)。
 - `--agent <name>` 在搭建过程中创建代理指令文件
 - `--no-agent` 跳过代理指令设置
@@ -107,6 +111,8 @@ GitLab 模板必须来自 `gitlab.com` 上的公开仓库。
 - `--list` 打印可用的内置模板与常用模板
 - `--hooks` 启用提交钩子设置（分发器 + `.vite-hooks` + `staged` 配置）
 - `--no-hooks` 跳过钩子设置
+- `--transition` 将工作区中或 `node_modules` 中的 Bingo 生成器重新应用到现有项目。参见[重新应用生成器](#重新应用生成器)。
+- `--allow-dirty` 允许 `--transition` 在存在未提交改动时运行
 
 > [!NOTE]
 > 在现有 monorepo 中添加包时，`--git` 和 `--no-git` 不可用。
@@ -119,9 +125,11 @@ GitLab 模板必须来自 `gitlab.com` 上的公开仓库。
 
 - 交互模式：询问你要批准并构建其中的哪些依赖（默认不选中任何项）。
 - 非交互模式：以提示列出它们，并指向 `vp pm approve-builds`。
-- `--approve-builds`：自动批准并构建它们，因此非交互运行（CI）也能产出可直接使用的项目。
+- `--approve-builds`：自动批准并构建它们，因此非交互运行（CI）也能产出可直接使用的项目。在 pnpm 10 中，请运行 `vp pm approve-builds` 手动选择构建，因为自动逐包批准需要 pnpm 11 或更高版本。
 
-批准结果会按各包管理器期望的方式记录：pnpm 的 `allowBuilds`、bun 的 `trustedDependencies`、npm 的 `allowScripts`，或 yarn 的 `dependenciesMeta.<pkg>.built`（记录在工作区根清单中）。你未选择的传递构建脚本（例如 Vite 引入的 `esbuild`）保持包管理器的默认值，不会被提示。npm 11 及更早版本会在安装时运行构建脚本，因此那里没有需要批准的内容。
+批准结果会按各包管理器期望的方式记录：pnpm 的 `allowBuilds`、bun 的 `trustedDependencies`、npm 的 `allowScripts`，或 yarn 的 `dependenciesMeta.<pkg>.built`（记录在工作区根清单中）。npm 11 及更早版本会在安装时运行构建脚本，因此那里没有需要批准的内容。
+
+传递依赖的构建脚本（例如 Vite 引入的 `esbuild`）遵循包管理器的默认行为。当应用加入 pnpm monorepo、且 `vp create` 移除第三方模板独立的 `pnpm-workspace.yaml` 时，它也会提供该文件或应用 `pnpm.onlyBuiltDependencies` 列表中已批准的待处理构建。
 
 ### 已有目录
 
@@ -199,8 +207,8 @@ vp create vite:generator
 
 搭建出的生成器包包含：
 
-- `src/template.ts` 使用 `bingo` 的 `createTemplate` 定义模板：一个用 [Zod](https://zod.dev/) 构建的选项 schema，以及一个返回要生成文件的 `produce()` 函数
-- `bin/index.ts` 是 CLI 入口，由 Bingo 的 `runTemplateCli` 驱动
+- `src/template.ts` 使用 `bingo` 的 `createTemplate` 定义模板：一个用 [Zod](https://zod.dev/) 构建的选项 schema，以及返回要生成文件的函数
+- `bin/index.ts` 是 CLI 入口：交互式运行时调用 Bingo 的 `runTemplateCli`，在 `vp create --no-interactive` 和 `--transition` 下则调用 Bingo 的 `runTemplate` API
 
 如果该 monorepo 在父级目录中有名为 `generators` 或 `tools` 的目录，新包默认会放在那里。
 
@@ -245,7 +253,7 @@ vp create component
 vp create component -- --name @your-org/button
 ```
 
-当生成器依赖 `bingo` 时，Vite+ 会自动追加 `--skip-requests`，以跳过 Bingo 的外发网络请求（例如 GitHub API 调用）。
+当生成器依赖 `bingo` 时，`vp create` 会自动追加 `--skip-requests`，以跳过 Bingo 的外发网络请求（例如 GitHub API 调用）。交互式运行还会自动附加 `--mode setup`，因为 Bingo 的 CLI 在包含 `.git` 的目录中默认会进入 transition 模式。`vp create` 拒绝在 `--` 之后传入 `--mode transition`：要更新现有项目，请使用 [`--transition`](#重新应用生成器)。
 
 生成器运行后，创建的包会经过常规的 monorepo 集成：工作区注册、依赖安装和格式化。
 
@@ -257,14 +265,46 @@ vp create component -- --name @your-org/button
 import { createTemplate } from 'bingo';
 import { z } from 'zod';
 
+const packageJsonSchema = z.looseObject({ name: z.string().optional() });
+
+// Bingo 会将文件读取为字符串，或包含其内容和选项的元组。
+function readPackageJson(file: unknown) {
+  const contents: unknown = Array.isArray(file) ? file[0] : file;
+  if (typeof contents !== 'string') {
+    return undefined;
+  }
+  try {
+    const result = packageJsonSchema.safeParse(JSON.parse(contents));
+    return result.success ? result.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export default createTemplate({
   options: {
     name: z.string().describe('Package name'),
+    packageJson: packageJsonSchema.optional().describe('Existing package.json'),
+  },
+  prepare({ files }) {
+    const packageJson = readPackageJson(files?.['package.json']);
+    return { name: packageJson?.name, packageJson };
   },
   async produce({ options }) {
     return {
       files: {
-        'package.json': JSON.stringify({ name: options.name, version: '0.0.0' }, null, 2),
+        'package.json': JSON.stringify(
+          { name: options.name, version: '0.0.0', ...options.packageJson, type: 'module' },
+          null,
+          2,
+        ),
+        'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true } }, null, 2),
+      },
+    };
+  },
+  async setup({ options }) {
+    return {
+      files: {
         src: {
           'index.ts': `export const name = '${options.name}';\n`,
         },
@@ -274,10 +314,82 @@ export default createTemplate({
 });
 ```
 
-- `options` 使用 Zod schema 定义生成器的提示与标志
-- `produce()` 返回要创建的[文件](https://www.create.bingo/build/concepts/creations#files)，以及可选的生成后[脚本](https://www.create.bingo/build/concepts/creations#scripts)和向用户打印的[建议](https://www.create.bingo/build/concepts/creations#suggestions)
+- `options` 使用 Zod schema 定义生成器的提示与标志。Bingo 不会对没有默认值的可选选项（如 `packageJson`）进行交互提示。
+- `produce()` 返回模板所拥有的[文件](https://www.create.bingo/build/concepts/creations#files)，以及可选的生成后[脚本](https://www.create.bingo/build/concepts/creations#scripts)和向用户打印的[建议](https://www.create.bingo/build/concepts/creations#suggestions)。每次运行都会写入这些文件。
+- [`setup()`](https://www.create.bingo/build/apis/create-template#setup) 返回新项目的起始文件（例如源文件）。只有新建项目会获得这些文件。
+- [`prepare()`](https://www.create.bingo/build/apis/create-template#prepare) 为 `--transition` 从现有项目中推断选项值。这里它读取 `package.json`，以便 `produce()` 保留项目自身字段并仅设置 `type`。对于模板和项目都会修改的任何文件，都可使用相同模式。`bin/index.ts` 仅会为 `prepare()` 读取 `EXISTING_FILES` 中的文件，因此请把 `prepare()` 读取的每个文件都加入该列表。
 
 参见 [Bingo 文档](https://www.create.bingo/) 了解完整的模板 API。
+
+### 重新应用生成器
+
+修改生成器后，可以使用 `--transition` 将其重新应用到使用它的项目上。生成器会以 Bingo 的[过渡模式（transition mode）](https://www.create.bingo/execution/#transition-mode)针对现有文件运行：
+
+```bash
+# 将已注册的生成器重新应用到当前目录的包
+vp create component --transition
+
+# 重新应用到其他包
+vp create component --transition --directory packages/button
+
+# 从根目录重新应用到工作区根包
+vp create component --transition --directory .
+
+# 通过路径而非 create.templates 中的名称运行生成器
+vp create ./tools/component --transition
+
+# 重新应用项目从 npm 安装的生成器
+vp create @your-org/generator --transition
+```
+
+`vp create` 按以下顺序查找模板名称：
+
+1. `create.templates` 中的条目。
+2. 工作区包。
+3. `node_modules` 中的包，从目标包和当前目录向上查找到工作区根目录。`vp create` 会先尝试原名称，再尝试带 `create-` 前缀的形式。
+
+已安装的生成器按锁文件中的版本运行。要推广新版本模板，先更新该依赖，再重新应用生成器。
+
+`vp create` 按以下规则选择要更新的包：
+
+- `--directory` 指定相对于当前目录的现有包目录。
+- 未传入 `--directory` 时，使用包含当前目录的包。
+- 在 monorepo 根目录中，交互模式会询问要更新哪个包；非交互模式要求传入 `--directory`。传入 `--directory .` 可更新根包。仅包含设置（如 `allowBuilds`）的 `pnpm-workspace.yaml` 不构成 monorepo。
+- 目标不能是生成器包本身。
+- 目标必须位于工作区的 git 仓库内。子模块、嵌套仓库或符号链接背后的目录不能作为目标。
+
+`--transition` 使用 git 来审查和恢复改动，因此项目必须位于 git 仓库中且没有未提交改动。随后 `vp create` 会：
+
+1. 在目标包目录中以 `--mode transition` 运行生成器。
+2. 格式化变更的文件。
+3. 列出变更的文件以及新增、修改、删除的文件数量，并在目标包外部有文件改动时发出警告。此时生成器已经写入了文件。交互模式下，`vp create` 会询问是否保留改动、查看 diff 或恢复先前文件。diff 会在 git 配置的分页器（如 `core.pager` 或 `GIT_PAGER`）中打开，退出分页器后返回提示；取消提示则会恢复先前文件。使用 `--no-interactive` 时会直接保留改动而不提示。
+4. 若 `package.json` 发生变更，则安装依赖。目标直接依赖中受门控的构建脚本会获得与[新建项目](#依赖构建脚本)相同的提示和引导，`--approve-builds` 会自动批准它们。若安装失败，`vp create` 会保留改动并以退出码 `1` 退出。
+
+当生成器出错退出或因 Ctrl-C 中断时，`vp create` 会恢复先前文件。在交互模式下会先询问，方便你保留部分结果进行排查。如果生成器移动了 HEAD（例如通过 `git update-ref`），同样会执行恢复，且 `vp create` 会打印将 HEAD 移回的 `git reset --soft` 命令。
+
+生成器会覆盖 `produce()` 返回的每个文件，而保留仅由 `setup()` 返回的文件。摘要、diff 和恢复操作都会忽略运行前已被 `.gitignore` 排除的文件（即使生成器修改了 `.gitignore` 也是如此）。生成器运行后，`vp create` 会恢复 git 暂存区状态，因此生成器暂存的文件会保持为未暂存改动。请使用 `git status` 和 `git diff` 审查结果。`vp create` 会打印用于撤销本次过渡的命令：当仓库原本没有未提交改动时为 `git stash --include-untracked`，在 `--allow-dirty` 下则为基于运行前文件的 `git restore` 命令。若生成器未产生任何改动，`vp create` 会报告该包无变更。
+
+未指定模板名时，交互模式会展示一个选择器，列出 `create.templates` 中的 Bingo 生成器以及目标包或根 `package.json` 所依赖的生成器。在 monorepo 根目录中，它会先询问目标包，以便从该包解析已安装的生成器。`prepare()` 无法推断的选项可在 `--` 之后传入。传入 `--allow-dirty` 可在存在未提交改动时运行，`vp create` 会在运行前记录它们，以便恢复选项将其还原。
+
+当项目的 `package.json` 指定的仓库与模板 `about.repository` 相同时，Bingo 的 CLI 会将该项目视为模板的新副本，从而删除除 `.git` 外的所有文件（包括被忽略的文件）、删除本地标签并 amend HEAD。`vp create` 在运行生成器时会通过 git 配置让 `git status` 和 `git commit` 失败，使 Bingo 在删除文件前停止，同时防止生成器提交代码。如果已安装的生成器的 `package.json` 与目标包指定了相同的 `repository`，`vp create` 也会拒绝运行。
+
+#### 更新旧版生成器
+
+在 `--transition` 出现之前搭建的生成器不支持该功能：
+
+- 在 `--no-interactive` 下，它们会因 `Unknown option '--mode'` 而失败。
+- 在交互模式下，它们会将 `--mode transition` 传给 Bingo 的 CLI，随后 Bingo 会将 `produce()` 返回的所有文件（包括源文件）覆盖写入项目。
+
+在重新应用旧版生成器之前，请先按以下步骤更新它：
+
+1. 使用 `vp create vite:generator` 搭建一个新的生成器，然后将其 `bin/index.ts` 复制到旧生成器中。
+2. 将你在旧 `bin/index.ts` 中添加到 `parseArgs` 的选项复制到新文件的 `templateOptions` 中。
+3. 将项目在创建后会修改的文件（例如源文件）从 `produce()` 移到 `setup()`。
+4. 添加一个 `prepare()` 函数以从现有文件中推断选项，并将其读取的每个文件添加到 `bin/index.ts` 的 `EXISTING_FILES` 中。
+
+生成器通过 `node` 运行，而 Node.js 仅在 `node_modules` 之外剥离 TypeScript 类型。请将生成器保留在工作区中，或将已发布生成器的 `bin` 入口编译为 JavaScript（例如使用 `vp pack bin/index.ts`）。当已安装的生成器具有 TypeScript `bin` 时，`vp create` 会报错停止，并将其排除在选择器之外。
+
+当已安装的生成器有多个 `bin` 入口且没有与包名同名的入口时，`vp create` 也会停止，因为它无法判断应运行哪一个。请将该依赖更新到支持 `--transition` 的版本。由 `vp create vite:generator` 创建的生成器只有一个 `bin`。
 
 ## 组织模板
 

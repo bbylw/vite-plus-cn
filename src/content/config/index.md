@@ -62,6 +62,6 @@ if (loaded) {
 
 默认情况下，加载器只在当前目录中查找配置文件。设置 `cwd` 可更改查找目录；设置 `configFile` 可按绝对路径或相对于 `cwd` 的路径指定文件。自动查找未找到文件时，加载器返回 `undefined`；如果显式指定的文件缺失或无法加载，则会抛出错误。
 
-对于指定的 `fields`，加载器会先尝试在不执行 JavaScript 的情况下静态读取字面量。如果静态读取失败，再调用 Vite 的 `loadConfigFromFile`。省略 `fields` 则会求值整个配置。求值会执行导入、顶层代码以及配置函数（包括异步函数），但会跳过 Vite 插件钩子，并保持路径原样。可通过 `configEnv` 向配置函数传入不同的 `command` 或 `mode`，默认值分别为 `build` 和 `development`。
+对于指定的 `fields`，加载器会先尝试在不执行 JavaScript 的情况下静态读取字面量。如果静态读取失败，再调用 Vite 的 `loadConfigFromFile`。当你的工具已经尝试过自己的静态提取时，可以设置 `skipStaticExtraction: true` 来跳过字面量读取。省略 `fields` 则会求值整个配置。求值会执行导入、顶层代码以及配置函数（包括异步函数），但会跳过 Vite 插件钩子，并保持路径原样。可通过 `configEnv` 向配置函数传入不同的 `command` 或 `mode`，默认值分别为 `build` 和 `development`。
 
 使用 `loaded.dependencies` 可以监听配置变更。它包含配置文件的绝对路径以及 Vite 打包进来的所有本地文件（已去重）；静态读取时只返回配置文件本身。由于导入集合可能发生变化，每次重新加载后都应刷新监听列表。

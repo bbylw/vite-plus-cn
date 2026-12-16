@@ -7,7 +7,9 @@
 `vp dev` 通过 Vite+ 运行标准的 Vite 开发服务器，因此你在使用与工具链其余部分相同的 CLI 入口的同时，仍能保留常规的 Vite 开发体验。有关使用与配置开发服务器的更多信息，请参阅 [Vite 指南](https://vite.dev/guide/)。
 
 > [!NOTE]
-> `vp dev` 始终运行内置的 Vite 开发服务器。如果你的项目在 `package.json` 中也有 `dev` 脚本，想改为运行该脚本时请使用 `vp run dev`。参见[内置命令与脚本](/guide/run)。
+> `vp dev` 始终启动 Vite。要运行包的 `dev` 脚本或任务，请使用 [`vpr dev`](/guide/run#内置命令与脚本)。
+>
+> Astro、Nuxt 和 VitePress 拥有各自的开发服务器。如果选中的包没有 `dev` 脚本或任务，`vp dev` 可能会建议一个框架命令（例如 `vp exec astro dev`）。该建议不会改变实际启动的服务器。
 
 ## 用法
 

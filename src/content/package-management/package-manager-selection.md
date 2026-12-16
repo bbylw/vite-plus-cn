@@ -45,6 +45,8 @@ vp env pin pnpm@11.3.0
 
 Vite+ 会尽可能使用已下载且满足条件的版本，否则解析 npm registry 中满足条件的最新版本。范围本身始终是唯一依据，不会被替换为确切的 `packageManager` 固定版本。
 
+对于 pnpm 范围，`pnpm-lock.yaml` 在该范围内锁定的版本优先级高于上述两者。pnpm 启动时会切换到该版本，因此 `vp` 和 pnpm shim 会直接启动它。会让 pnpm 保持启动版本的命令（例如 `pnpm install --no-lockfile` 或 `pnpm dlx`）则直接按范围解析而不使用锁文件。完整情况请参阅[包管理器选择](/guide/env#包管理器选择)。
+
 当两个字段同时存在时，由 `packageManager` 决定选择。如果它不满足 `devEngines.packageManager` 约束，Vite+ 会给出警告。运行 `vp env doctor` 可查看详细信息。
 
 ## 包管理器 shim

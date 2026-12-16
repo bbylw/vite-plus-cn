@@ -52,6 +52,12 @@ Vite+ 通过编辑器专用设置支持 VS Code、Zed 和 JetBrains IDE，`vp cr
 
 当你创建或迁移项目时，Vite+ 会提示你选择是否为 Zed 写入编辑器配置。
 
+要更新旧版 Vite+ 设置，请运行 `vp migrate --editor zed` 并选择 **Merge**。如果 `formatter` 仅列出 Oxfmt，或列出 Oxfmt 后跟 `source.fixAll.oxc`，Merge 会使用 `code_actions_on_format` 在 Oxfmt 之前运行一次 Oxlint。
+
+除非某个语言显式启用了该操作，否则 Merge 会尊重项目级 `code_actions_on_format` 中的 `"source.fixAll.oxc": false`。当该操作被禁用时，Merge 会保持 `formatter` 数组不变，因此其中的 Oxlint 操作仍会在原位置运行。
+
+Merge 会保留自定义的格式化器顺序。如果你的配置在 Oxfmt 之后运行 `source.fixAll.oxc`，请将其移到 Oxfmt 之前，以便格式化器包含自动修复的结果。
+
 你也可以手动设置 Zed 配置：
 
 ```json [.zed/settings.json]
@@ -68,7 +74,7 @@ Vite+ 通过编辑器专用设置支持 VS Code、Zed 和 JetBrains IDE，`vp cr
     "oxfmt": {
       "initialization_options": {
         "settings": {
-          "fmt.configPath": "./vite.config.ts",
+          "fmt.disableNestedConfig": true,
           "run": "onSave"
         }
       }
@@ -78,36 +84,38 @@ Vite+ 通过编辑器专用设置支持 VS Code、Zed 和 JetBrains IDE，`vp cr
     "JavaScript": {
       "format_on_save": "on",
       "prettier": { "allowed": false },
-      "formatter": [
-        { "language_server": { "name": "oxfmt" } },
-        { "code_action": "source.fixAll.oxc" }
-      ]
+      "code_actions_on_format": { "source.fixAll.oxc": true },
+      "formatter": [{ "language_server": { "name": "oxfmt" } }]
     },
     "JSX": {
       "format_on_save": "on",
       "prettier": { "allowed": false },
+      "code_actions_on_format": { "source.fixAll.oxc": true },
       "formatter": [{ "language_server": { "name": "oxfmt" } }]
     },
     "TypeScript": {
       "format_on_save": "on",
       "prettier": { "allowed": false },
+      "code_actions_on_format": { "source.fixAll.oxc": true },
       "formatter": [{ "language_server": { "name": "oxfmt" } }]
     },
     "TSX": {
       "format_on_save": "on",
       "prettier": { "allowed": false },
+      "code_actions_on_format": { "source.fixAll.oxc": true },
       "formatter": [{ "language_server": { "name": "oxfmt" } }]
     },
     "Vue.js": {
       "format_on_save": "on",
       "prettier": { "allowed": false },
+      "code_actions_on_format": { "source.fixAll.oxc": true },
       "formatter": [{ "language_server": { "name": "oxfmt" } }]
     }
   }
 }
 ```
 
-将 `oxfmt.fmt.configPath` 设置为 `./vite.config.ts`，可使编辑器保存时格式化与 Vite+ 配置中的 `fmt` 块保持一致。完整生成的配置涵盖更多语言（CSS、HTML、JSON、Markdown 等）——运行 `vp create` 或 `vp migrate` 可自动写入完整文件。
+当根目录 `package.json` 声明了 `vite-plus` 时，oxc-zed 会通过 `vp lint --lsp` 和 `vp fmt --lsp` 启动语言服务器，因此保存时格式化无需 `fmt.configPath` 即可直接读取 `vite.config.*` 中的 `fmt` 配置块。设置 `fmt.disableNestedConfig` 可防止嵌套的 Oxfmt 配置偏离根 Vite+ 配置。完整生成的配置涵盖更多语言（CSS、HTML、JSON、Markdown 等）——运行 `vp create` 或 `vp migrate` 可自动写入完整文件。
 
 ## JetBrains（IntelliJ、WebStorm 等）
 

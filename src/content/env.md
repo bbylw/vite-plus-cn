@@ -97,6 +97,17 @@ VP_PNPM_VERSION=10.20.0 pnpm --version
 
 这些覆盖在受管模式下生效。包管理器在 Vite+ 启动它之后也可能执行自己的版本切换；例如 pnpm 11+ 的 [`pmOnFail`](https://pnpm.io/settings/cli#pmonfail) 默认为 `download`，可能会切回 `package.json` 中的版本。要让 Vite+ 控制 pnpm 版本，请在项目的 `pnpm-workspace.yaml` 中设置 `pmOnFail: ignore`。在 pnpm 10 中，对应的设置是 `managePackageManagerVersions`。
 
+当 `devEngines.packageManager` 声明了一个 pnpm 版本范围时，Vite+ 会选择 `pnpm-lock.yaml` 在该范围内锁定的版本，因为 pnpm 启动时会切换到该版本。pnpm 11+ 将其记录在锁文件开头的环境文档中（`importers["."].packageManagerDependencies.pnpm`）。当 `lockfileDir` 或 `--lockfile-dir` 移动了锁文件位置时，Vite+ 会从该目录读取。所读锁文件对应于 pnpm 运行命令所在的项目：`pnpm --dir docs install` 会为 `docs` 中的项目选择版本，而 `--ignore-workspace` 会将工作区包视为独立项目。
+
+当 pnpm 不会切换版本时，Vite+ 会忽略锁文件：
+
+- `pmOnFail` 或 `devEngines` 条目的 `onFail` 不是 `download`。
+- `lockfile` 为 `false`（例如使用了 `--no-lockfile`）。
+- `PNPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS` 为 `false`。
+- 命令会以启动时的 pnpm 版本运行，例如 `pnpm dlx`、全局安装，或不带 `--location project` 的 `pnpm config get`。
+
+Vite+ 按与 pnpm 相同的来源和优先级读取 `pmOnFail`、`lockfile` 和 `lockfileDir`：命令行、`PNPM_CONFIG_*` 环境变量，然后是 `pnpm-workspace.yaml`。`pmOnFail` 也可来自 pnpm 的全局 `config.yaml`，优先级最低。命令行来源包括 `pnpm` shim、诸如 `vp install --no-lockfile` 的 vp 命令，以及 `vp env exec --node <version>` 运行的 pnpm 命令。脚本名称之后的选项属于脚本本身：`pnpm build --dir ../dist` 和 `pnpm run build --dir ../dist` 使用当前项目的 pnpm。没有可用锁文件时，Vite+ 会选择已安装的最高满足版本，其次是满足条件的最新发布版本。
+
 项目选择只作用于匹配的 shim。例如，pnpm 控制 `pnpm`、`pnpx`、`pn` 和 `pnx`；调用 `npm` 仍会独立解析 npm。没有匹配的项目选择时，具名 shim 使用其配置的默认版本，否则使用最新版本且不会提示。npm shim 会回退到 Node 捆绑的 npm。当没有配置项目版本或全局默认值时，`vp env use npm` 会为当前 shell 选择独立 npm 的最新版本。
 
 包管理器规格遵循 npm 的顺序：精确版本，然后是 semver 范围，最后是 dist-tag。`default` 是 `latest` 的别名，但对 npm 而言，它选择 `PATH` 上的 npm。
@@ -191,10 +202,13 @@ vp-use --unset
 ### 管理
 
 - `vp env default` 显示全局 Node.js 默认版本以及每个已配置的包管理器版本。裸版本设置 Node.js；带限定符的规格（如 `pnpm@10.18.0`）设置该包管理器的 shim 默认值，而不会替换 Bun、Yarn 或 npm 的默认值。`--unset` 清除所有默认值，除非指定了范围。
+- `vp env default <version>` 会在保存前安装所选版本，因此下载失败时原有默认值保持不变。使用 `--no-install` 可直接保存默认值并在首次使用时下载。
 - `vp env default <lts|latest>` 和包管理器 dist-tag（如 `pnpm@latest` 或 `pnpm@latest-10`）会在每次使用时重新解析，因此默认值会跟随标签变化，包括 `latest` 的新主版本。其他版本和范围（如 `24` 或 `pnpm@10`）在设置时会解析为确切版本。
 - `vp env pin` 显示或写入项目固定版本。Node.js 固定使用当前目录。包管理器固定使用工作区根目录的 `package.json`，不在工作区中时使用当前项目的 `package.json`。同时固定两个组件可能会更新两个不同的文件。
 
   现有的 `.node-version` 和顶层 `packageManager` 字段会继续更新以保持兼容性。当现有 `.nvmrc` 是当前目录中生效的 Node 来源时，它会被更新，其注释和其他非版本内容会保留。否则 Vite+ 会写入匹配的 `devEngines` 条目。
+
+  当标准输入为终端时，Vite+ 在修改现有固定版本前会请求确认。对于非终端标准输入或传入 `--force` 时，会直接更新而不等待回复。
 
   使用 `--target node-version`、`--target nvmrc`、`--target dev-engines` 或 `--target package-manager` 显式选择固定来源。这不会改变项目目录。包管理器的输出会显示相对于当前工作目录的文件路径以及被更新的字段，或在覆盖现有内容前的确认提示中显示目标。在子目录中固定不会修改继承的 `.nvmrc`。
 
@@ -211,7 +225,7 @@ vp-use --unset
 - `vp env current` 显示当前解析后的环境
 - `vp env doctor` 运行环境诊断。追加 `node` 聚焦 Node.js，`pm` 表示所有包管理器，或 `npm`、`pnpm`、`yarn`、`bun` 表示特定包管理器。
 - `vp env which` 显示将使用哪个工具路径
-- `vp env list` 分别显示 Node.js、npm、pnpm、Yarn 和 Bun 部分；选择器可缩小输出
+- `vp env list` 显示所有本地受管版本，包括来自[全局 CLI 安装](/guide/global-cli#安装)的 Node.js 和 pnpm 下载。使用选择器（如 `vp env list node`）可缩小输出范围。
 - `vp env list-remote` 并发获取 Node.js 和全部四个包管理器注册表；选择器可缩小网络请求。`--lts` 隐式选择 Node.js。
 
 ## 项目设置
@@ -293,19 +307,23 @@ vp node -e "console.log(1+1)" # 简写：转发任何 node 标志或参数
 }
 ```
 
-`list --json` 和 `list-remote --json` 按组件分组数组：
+`list --json` 和 `list-remote --json` 按组件分组版本。以下示例展示了全新安装后的 `vp env list --json` 输出：
 
 ```json
 {
-  "node": [],
+  "node": [{ "version": "24.24.0", "current": false, "default": false }],
   "package_managers": {
+    "bun": [],
     "npm": [],
-    "pnpm": [],
-    "yarn": [],
-    "bun": []
+    "pnpm": [{ "version": "10.34.10", "current": false, "default": false }],
+    "yarn": []
   }
 }
 ```
+
+在 `vp env list --json` 中，`current` 标记 Vite+ 在受管模式下会选择的版本。在[系统优先模式](#环境模式)下，请运行 `vp env current --json` 查看 Vite+ 是否使用了 `PATH` 上的其他版本。`default` 标志标记已配置的默认版本。该列表不会记录各个版本的安装方式。
+
+要检查所选工具是否已安装，请读取 `vp env current --json` 中的 `node.installed` 和 `package_manager.installed`。如果未选择包管理器，输出会省略 `package_manager`。使用 `vp env current pnpm --json` 可直接检查 `pnpm` shim。
 
 选择器会省略未选中的顶层字段或包管理器家族。注册表列表是全有或全无：任何选定的注册表请求失败时，Vite+ 不会打印部分人类可读或 JSON 结果。
 

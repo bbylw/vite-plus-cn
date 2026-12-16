@@ -36,6 +36,28 @@ export default defineConfig({
 > [!WARNING]
 > 该选项只能在工作区根目录的 `vite.config.ts` 中设置。在包的配置中设置会导致错误。
 
+## `run.bail`
+
+- **类型：** `boolean`
+- **默认值：** `true`
+
+任务失败时是否停止整个运行。启用时（默认），只要有任务失败，`vp run` 就会终止仍在运行的其他任务，且不再启动新任务。
+
+将其设为 `false` 可在任务失败后继续运行其他任务，与 [`vp run --no-bail`](/guide/run#失败处理) 行为一致。依赖于失败任务的任务仍不会运行，且整个运行最终仍会以非零状态码退出。
+
+```ts [vite.config.ts]
+export default defineConfig({
+  run: {
+    bail: false, // 任务失败后继续运行其他任务
+  },
+});
+```
+
+`--bail`、`--no-bail` 以及 `VP_RUN_BAIL` 环境变量会覆盖此选项。
+
+> [!WARNING]
+> 该选项只能在工作区根目录的 `vite.config.ts` 中设置。在包的配置中设置会导致错误。
+
 ## `run.cache`
 
 - **类型：** `boolean | { scripts?: boolean, tasks?: boolean, remote?: { url?: string, headers?: Record<string, string | undefined> } }`
@@ -308,7 +330,7 @@ tasks: {
 
 如果某个变量的值会影响任务结果，请不要将其放入 `untrackedEnv`。如果某个缓存上报工具通过[自动追踪](/guide/automatic-data-tracking)覆盖了该变量，请同时将其从 `env` 和 `untrackedEnv` 中省略。
 
-常见的系统、工具以及 `VP_*` 环境变量默认以未追踪方式透传。完整列表请参阅 [`DEFAULT_UNTRACKED_ENV`](https://github.com/voidzero-dev/vite-task/blob/ddfa02ff8ea7eaf535b215db7f3e1b622201943f/crates/vt_graph/src/config/mod.rs#L473) 与 [`vp_untracked_env_vars`](https://github.com/voidzero-dev/vite-plus/blob/main/packages/cli/binding/src/cli/mod.rs#L270)。
+常见的系统、工具以及 `VP_*` 环境变量默认以未追踪方式透传。完整列表请参阅 [`DEFAULT_UNTRACKED_ENV`](https://github.com/voidzero-dev/vite-task/blob/1411dfa45bea832a8b90e1677d76b5d3f90f7aa5/crates/vt_graph/src/config/mod.rs#L472) 与 [`vp_untracked_env_vars`](https://github.com/voidzero-dev/vite-plus/blob/main/packages/cli/binding/src/cli/mod.rs#L270)。
 
 默认列表不包含平台、容器或凭据变量，如 `GITHUB_*`、`VERCEL_*`、`NEXT_*`、`DOCKER_*` 或 `*_TOKEN`。如果任务会读取其中某个变量：若其值会影响任务结果，请添加到 `env`；若不影响，请添加到 `untrackedEnv`。
 

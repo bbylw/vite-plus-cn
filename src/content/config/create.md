@@ -22,6 +22,8 @@ export default defineConfig({
 
 声明 monorepo 内 `vp create` 可用的本地模板。每个条目都会列在 `vp create` 选择器中，选中它（或将其 `name` 作为模板参数传入）会运行解析后的 `template`。
 
+`vp create <name> --transition` 也会读取此列表，无论是在 monorepo 还是独立项目中。它会接受解析为本地 Bingo 生成器的条目，并将其重新应用到现有包上。项目从 npm 安装的生成器无需在此声明：`vp create <package> --transition` 会直接从 `node_modules` 运行它。请参阅[重新应用生成器](/guide/create#重新应用生成器)。
+
 ```ts
 import { defineConfig } from 'vite-plus';
 
@@ -56,6 +58,8 @@ export default defineConfig({
 ## 优先级
 
 CLI 参数 > `create.defaultTemplate` > 标准内置选择器。
+
+`vp create --transition` 会忽略 `create.defaultTemplate`，因为该默认值用于新建项目的模板。未指定模板名时，它会展示一个选择器，列出 `create.templates` 中的 Bingo 生成器以及目标包或根 `package.json` 所依赖的生成器。
 
 显式指定的说明符始终优先，因此脚本和 CI 可以绕过配置的默认值：
 

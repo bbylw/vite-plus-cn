@@ -1,10 +1,10 @@
 # CI / 持续集成
 
-你可以使用 `voidzero-dev/setup-vp` 在 CI 环境中使用 Vite+。
+使用 `voidzero-dev/setup-vp` 在 CI 环境中安装 Vite+。[Cloudflare Workers Builds](#cloudflare-workers-builds) 已内置全局 `vp` CLI。
 
 ## 概览
 
-[`voidzero-dev/setup-vp`](https://github.com/voidzero-dev/setup-vp) 为 GitHub Actions、GitLab CI/CD 和 Azure Pipelines 提供集成。这三者都会安装 Vite+、可以选择项目的 Node.js 版本，并可安装项目依赖。GitHub Action 和 Azure Pipelines 模板还可以自动缓存包管理器数据。GitLab CI/CD 使用作业原生的缓存配置，并需要 Node.js 来启动设置运行时。
+[`voidzero-dev/setup-vp`](https://github.com/voidzero-dev/setup-vp) 为 GitHub Actions、GitLab CI/CD、Azure Pipelines 和 CircleCI 提供集成。这四者都会安装 Vite+、可以选择项目的 Node.js 版本，并可安装项目依赖。GitHub Action、Azure Pipelines 模板和 CircleCI orb 还可以自动缓存包管理器数据。GitLab CI/CD 使用作业原生的缓存配置。GitLab CI/CD 和 CircleCI 需要 Node.js 来启动设置运行时。
 
 ## setup-vp 版本管理
 
@@ -20,7 +20,7 @@ Vite+ 安装器默认使用仓库 [`.node-version`](https://github.com/voidzero-
 
 如果没有选择结果、Node.js 管理被禁用，或所选版本不兼容，安装会使用内嵌的默认版本。旧版安装器保持其原有行为。自动项目发现不会创建会话覆盖，因此后续命令仍保留正常的基于目录的版本选择。
 
-集成会自动处理这些安装器变量。在 GitHub Actions 和 GitLab CI/CD 中配置 `node-version` 或 `node-version-file`，在 Azure Pipelines 中配置 `nodeVersion` 或 `nodeVersionFile`。完整的输入参考请参阅 [`setup-vp` 文档](https://github.com/voidzero-dev/setup-vp#inputs)。
+集成会自动处理这些安装器变量。在 GitHub Actions、GitLab CI/CD 和 CircleCI 中配置 `node-version` 或 `node-version-file`，在 Azure Pipelines 中配置 `nodeVersion` 或 `nodeVersionFile`。完整的输入参考请参阅 [`setup-vp` 文档](https://github.com/voidzero-dev/setup-vp#inputs)。
 
 ## GitHub Actions
 
@@ -37,6 +37,8 @@ GitHub Action 会设置 Vite+、所需的 Node.js 版本和包管理器。这意
 ```
 
 `setup-vp` 默认运行 `vp install`。如果你设置 `run-install: false`，请确保在运行其他命令之前添加 `vp install` 步骤。使用 `cache: true` 时，`setup-vp` 会为你自动处理依赖缓存。
+
+当锁文件变更后 GitHub Actions 恢复了旧的 pnpm store 时，`setup-vp` 可以在保存新缓存前清理未使用的包。这需要 pnpm `12.16.0` 或更高版本，并且是在项目外部 store 中进行的完整、无过滤安装。设置 `cache-prune: false` 可跳过清理。完整要求请参阅[清理 pnpm store](https://github.com/voidzero-dev/setup-vp#prune-the-pnpm-store)。
 
 > [!TIP]
 > `setup-vp` 会缓存包管理器数据。要在 CI 运行之间复用 Vite Task 结果，请参阅 [GitHub Actions 缓存](/guide/github-actions-cache)或[远程缓存](/guide/remote-caching)。
@@ -103,6 +105,55 @@ Azure Pipelines 模板支持 Microsoft 托管的 Linux、macOS 和 Windows 代�
 
 有关高级配置和完整的参数参考，请参阅 [`setup-vp` Azure Pipelines 文档](https://github.com/voidzero-dev/setup-vp#azure-pipelines)。
 
+## CircleCI
+
+在你的 CircleCI 配置中使用 `setup-vp` [URL orb](https://circleci.com/docs/orbs/use/managing-url-orbs-allow-lists/)。请让组织管理员在允许列表中添加 URL orb 前缀 `https://raw.githubusercontent.com/voidzero-dev/setup-vp/`，然后将 orb URL 和 `setup-ref` 设置为相同的发行版标签或提交 SHA：
+
+```yaml [.circleci/config.yml]
+version: 2.1
+
+orbs:
+  setup-vp: https://raw.githubusercontent.com/voidzero-dev/setup-vp/<setup-vp-version>/circleci/setup-vp.yml
+
+jobs:
+  test:
+    docker:
+      - image: cimg/node:24.11
+    steps:
+      - checkout
+      - setup-vp/setup:
+          setup-ref: <setup-vp-version>
+          node-version: 24.x
+          cache: true
+      - run: vp check
+      - run: vp test
+      - run: vp build
+
+workflows:
+  test:
+    jobs: [test]
+```
+
+CircleCI orb 与 GitHub Action 有几处不同：
+
+- 该 orb 需要 Node.js 来启动设置运行时。请使用 Node.js 镜像（如上所示），或以其他方式在作业中提供 Node.js。使用 `node-version` 或 `node-version-file` 可通过 `vp env use` 选择受管的项目运行时。
+- 使用 `cache: true` 时，通过 `restore_cache` 和 `save_cache` 缓存包管理器数据。
+- 请在 CircleCI Cloud 上使用带 Bash 以及 `curl` 或 `wget` 的 Linux 或 macOS 执行器。
+
+有关高级配置和完整的参数参考，请参阅 [`setup-vp` CircleCI 文档](https://github.com/voidzero-dev/setup-vp#circleci)。
+
+## Cloudflare Workers Builds
+
+你可以直接在 Worker 的构建、部署和预览命令中使用 `vp`。如果你的项目定义了 `build` 脚本或任务，请在 [**Settings > Build**](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/#build-settings) 下将 **Build command** 设置为 [`vp run build`](/guide/run#内置命令与脚本)。
+
+例如，如果 `build` 脚本为 `vp check && vp test run && vp build`，那么 `vp run build` 会依次执行全部三个步骤，而 [`vp build`](/guide/build) 仅运行 Vite 生产构建。
+
+Cloudflare 会在构建前自动安装依赖。如果你想改用 [`vp install`](/guide/package-management/install)，请通过设置构建变量 `SKIP_DEPENDENCY_INSTALL` 为 `1` 来[禁用自动安装](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/#skip-dependency-install)。如果项目提交了锁文件，请使用以下 **Build command**：
+
+```bash
+vp install --frozen-lockfile && vp run build
+```
+
 ## 自动版本更新
 
 Dependabot 和 Renovate 可以更新 GitHub Actions 工作流中的确切版本。
@@ -128,7 +179,7 @@ Dependabot 每周检查 `.github/workflows` 中的 `uses:` 条目。
 - uses: voidzero-dev/setup-vp@<commit-sha> # <setup-vp-version>
 ```
 
-这些设置仅适用于 GitHub Actions 工作流。对于 GitLab CI/CD 和 Azure Pipelines，请同时更新两个版本值。
+这些设置仅适用于 GitHub Actions 工作流。对于 GitLab CI/CD、Azure Pipelines 和 CircleCI，请同时更新两个版本值。
 
 ## 简化现有工作流
 
