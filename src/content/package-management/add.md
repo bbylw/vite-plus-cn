@@ -30,7 +30,7 @@ vp add --filter web react
 | `--lockfile-only`            | 仅更新锁文件，不执行完整安装。        | 不能与 --global 一起使用。                                                  |
 | `--prefer-offline`           | 可用时优先使用缓存的包。              | 不能与 --global 一起使用。                                                  |
 | `--offline`                  | 仅使用已在缓存中的包。                | 不能与 --global 一起使用。                                                  |
-| `-f, --force`                | 请求强制重新安装。                    | 不能与 --global 一起使用。                                                  |
+| `-f, --force`                | 请求强制重新安装。                    | 与 `-g` 一起使用时，还会移除存在命令冲突的托管包。                          |
 | `--no-lockfile`              | 跳过读取或生成锁文件。                | 不能与 --global 一起使用。                                                  |
 | `--shamefully-hoist`         | 创建扁平的 `node_modules` 布局。      | 不能与 --global 一起使用。                                                  |
 | `--silent`                   | 抑制 Vite+ 输出，并请求原生静默输出。 | 不能与 --global 一起使用。                                                  |

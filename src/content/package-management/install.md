@@ -22,7 +22,7 @@ vp install react
 | `--lockfile-only`        | 仅更新锁文件，不执行完整安装。                     |                                                                                       |
 | `--prefer-offline`       | 可用时优先使用缓存的包。                           |                                                                                       |
 | `--offline`              | 仅使用已在缓存中的包。                             |                                                                                       |
-| `-f, --force`            | 请求强制重新安装。                                 |                                                                                       |
+| `-f, --force`            | 请求强制重新安装。                                 | 与 `-g` 一起使用时，还会移除存在命令冲突的托管包。                                    |
 | `--ignore-scripts`       | 跳过生命周期脚本。                                 |                                                                                       |
 | `--no-lockfile`          | 跳过读取或生成锁文件。                             |                                                                                       |
 | `--fix-lockfile`         | 修复锁文件条目。                                   | 不能与包名一起使用。                                                                  |

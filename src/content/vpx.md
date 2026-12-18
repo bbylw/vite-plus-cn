@@ -99,6 +99,8 @@ vpx --tsconfig tsconfig.scripts.json ./tools/gen.ts
 // scripts/release.ts
 ```
 
+在未全局安装 `vp` 的项目中，通过 `npm run` / `vp run` 或 `PATH="$PWD/node_modules/.bin:$PATH" ./scripts/release.ts` 调用时，`#!/usr/bin/env vpx` 会解析到本地的 `node_modules/.bin/vpx`。请保留 `#!/usr/bin/env vpx`，不要改成 `node --import`。
+
 ### 在 `package.json` 脚本中
 
 `vite-plus` 包的 `vpx` bin 可以自行运行脚本，因此 `"seed": "vpx ./scripts/seed.ts"` 无需全局 CLI 即可在 `package.json` 脚本中工作。它运行在启动它的 Node.js 上，在 `vp run` 与包管理器脚本内部就是项目的版本。

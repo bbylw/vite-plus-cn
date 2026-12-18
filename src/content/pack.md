@@ -43,6 +43,15 @@ export default defineConfig({
 });
 ```
 
+### 输出扩展名、依赖与 Banner
+
+- **`fixedExtension`：** 在 Node 平台上默认为 `true`，输出 `.mjs`/`.d.mts` 和 `.cjs`/`.d.cts`。在 `"type": "module"` 包中可设置 `fixedExtension: false`，以对 ESM 保留 `.js`/`.d.ts`，同时对 CJS 输出 `.cjs`/`.d.cts`。
+- **`deps.alwaysBundle` / `deps.neverBundle`：** 使用 `deps.alwaysBundle` 强制将特定包打入产物（取代 `noExternal`），或使用 `deps.neverBundle` 将包保持为外部依赖（取代 `external`；设为 `true` 可外部化所有依赖）。
+- **`deps.onlyBundle`：** 允许打入产物的 `node_modules` 包白名单。当使用 `deps.alwaysBundle` 打包运行时依赖并启用 `dts: true` 时，设置 `deps.onlyBundle: false` 可干净地静默打包提示（避免在声明文件阶段产生未使用入口提示）。
+- **`banner`：** 在输出 chunk 顶部插入文本（例如许可证头或 shebang）。支持字符串、`{ js?, css?, dts? }` 或函数 `({ format, fileName }) => ...`。
+
+完整示例请参阅 [pack 配置](/config/pack#关键选项)。
+
 ### 插件
 
 在 `vite.config.ts` 的 `pack.plugins` 中添加 [tsdown 插件](https://tsdown.dev/advanced/plugins#how-to-use-plugins)。如果还想复用 `vp dev` 和 `vp build` 使用的顶层 `plugins` 数组，请运行 `vp pack --from-vite`。

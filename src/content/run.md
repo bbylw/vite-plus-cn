@@ -42,7 +42,9 @@ Select a task (↑/↓, Enter to run, type to search):
     test: jest
 ```
 
-启用 [shell 补全](/guide/env)后，在输入 `vp run` 或 `vpr` 后按 Tab 键，即可从项目中补全任务名。
+启用 [shell 补全](/guide/env#shell-补全)后，在输入 `vp run ` 或 `vpr ` 后按 Tab 键，即可看到 `package.json` 中的脚本名，以及 Vite+ 无需运行项目代码就能从 `run.tasks` 中读取的任务。
+
+Vite+ 会分别检查每个任务。即使某个命令依赖变量，其他使用字面量命令的任务仍会显示。如需查看完整列表（包括动态生成的任务），请不带任务名运行 `vp run`。
 
 ## 内置命令与脚本
 

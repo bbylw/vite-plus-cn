@@ -42,12 +42,16 @@ export default defineConfig({
 });
 ```
 
+默认情况下，Oxlint 的 `correctness` 分类会报告**警告**（`'warn'`，退出码为 `0`）。设置 `categories: { correctness: 'error' }` 可将该分类提升为错误；但部分 ESLint 和 TypeScript-ESLint 推荐规则位于 `correctness` 之外——包括 `pedantic`/`restriction` 规则（例如 `no-fallthrough`、`no-prototype-builtins` 和 `typescript/no-empty-object-type`）以及默认关闭的 `nursery` JS 规则（如 `no-undef`）。如需与现有 ESLint 规则集保持一致，请运行 `vp migrate`（在已有 Vite+ 项目上运行 `vp migrate --full`）并查看跳过规则的警告；若手动迁移，请同时检查 **`.js` 和 `.ts` 文件** 的实际生效 ESLint 规则（例如通过 `eslint --print-config`），在移除 ESLint 之前显式配置受支持的等价规则并保留各自的严重级别和文件作用域。例如，对于未修改的 `js.configs.recommended` 和 `tseslint.configs.recommended` 预设（其中 `tseslint.configs.recommended` 仅在 `**/*.{ts,tsx,mts,cts}` 文件上禁用 `no-undef` 等由 TypeScript 检查的 JS 规则），请在顶层为 JS 文件保留 `'no-undef': 'error'`，并仅在 `['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts']` override 中禁用对 TypeScript 冗余的 JS 规则。
+
+Oxlint 将 `typescript/no-unused-vars`、`typescript/no-array-constructor` 和 `typescript/no-unused-expressions` 设为对应核心规则的别名。请勿在 TypeScript override 中禁用核心规则，因为关闭核心规则会同时禁用两者。
+
 ## 类型感知代码检查
 
-我们建议在 `lint` 块中同时启用 `typeAware` 与 `typeCheck`：
+我们建议在 `lint` 块中同时启用 `options.typeAware` 与 `options.typeCheck`：
 
-- `typeAware: true` 启用需要 TypeScript 类型信息的规则
-- `typeCheck: true` 在代码检查期间启用完整类型检查
+- `options.typeAware: true` 启用需要 TypeScript 类型信息的类型感知 lint 规则（例如 `typescript/no-floating-promises`）
+- `options.typeCheck: true` 在 `vp lint` 和 `vp check` 期间同时报告 TypeScript 编译器类型错误
 
 Vite+ 使用 [tsrs](https://github.com/oxc-project/tsrs)，它是 TypeScript 7 编译器的 Rust 移植。其 `tsrs-lint` 可执行文件让 Oxlint 能够访问类型信息，并允许直接通过 `vp lint` 与 `vp check` 进行类型检查。
 

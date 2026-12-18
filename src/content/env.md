@@ -106,15 +106,21 @@ VP_PNPM_VERSION=10.20.0 pnpm --version
 - `PNPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS` 为 `false`。
 - 命令会以启动时的 pnpm 版本运行，例如 `pnpm dlx`、全局安装，或不带 `--location project` 的 `pnpm config get`。
 
-Vite+ 按与 pnpm 相同的来源和优先级读取 `pmOnFail`、`lockfile` 和 `lockfileDir`：命令行、`PNPM_CONFIG_*` 环境变量，然后是 `pnpm-workspace.yaml`。`pmOnFail` 也可来自 pnpm 的全局 `config.yaml`，优先级最低。命令行来源包括 `pnpm` shim、诸如 `vp install --no-lockfile` 的 vp 命令，以及 `vp env exec --node <version>` 运行的 pnpm 命令。脚本名称之后的选项属于脚本本身：`pnpm build --dir ../dist` 和 `pnpm run build --dir ../dist` 使用当前项目的 pnpm。没有可用锁文件时，Vite+ 会选择已安装的最高满足版本，其次是满足条件的最新发布版本。
+Vite+ 按与 pnpm 相同的来源和优先级读取 `pmOnFail`、`lockfile` 和 `lockfileDir`：命令行、`PNPM_CONFIG_*` 环境变量，然后是 `pnpm-workspace.yaml`。`pmOnFail` 也可来自 pnpm 的全局 `config.yaml`，优先级最低。命令行来源包括 `pnpm` shim、诸如 `vp install --no-lockfile` 的 vp 命令，以及 `vp env exec --node <version>` 运行的 pnpm 命令。脚本名称之后的选项属于脚本本身：`pnpm build --dir ../dist` 和 `pnpm run build --dir ../dist` 使用当前项目的 pnpm。
+
+没有可用锁文件时，Vite+ 只会考虑未绑定项目完整性哈希的已缓存 pnpm 版本，且每个版本必须来自为其可执行文件配置的 registry。Vite+ 会选择满足范围的最高版本；如果没有符合条件的缓存版本，Vite+ 会通过 registry 元数据查找最新的匹配发布版本。
+
+切换 registry 后，`vp env list` 仍可能显示来自先前 registry、但 Vite+ 无法离线使用的版本。
 
 项目选择只作用于匹配的 shim。例如，pnpm 控制 `pnpm`、`pnpx`、`pn` 和 `pnx`；调用 `npm` 仍会独立解析 npm。没有匹配的项目选择时，具名 shim 使用其配置的默认版本，否则使用最新版本且不会提示。npm shim 会回退到 Node 捆绑的 npm。当没有配置项目版本或全局默认值时，`vp env use npm` 会为当前 shell 选择独立 npm 的最新版本。
 
 包管理器规格遵循 npm 的顺序：精确版本，然后是 semver 范围，最后是 dist-tag。`default` 是 `latest` 的别名，但对 npm 而言，它选择 `PATH` 上的 npm。
 
+Vite+ 使用你的 [npm registry 设置](/guide/global-cli#npm_config_registry)来解析和下载受管包管理器，这些请求会跳过项目和工作区的 `.npmrc` 文件。你的包管理器在安装依赖时仍会使用其常规配置。
+
 **Dist-tag 缓存**
 
-当解析包管理器的 dist-tag（如 `latest` 或 `latest-10`）时，包括具名 shim 回退到最新版本的情况，解析出的版本会缓存一小时。当无法访问注册表时，过期的缓存仍然可用。对于 `https://registry.npmjs.org` 以外、在 `.npmrc` 中配有凭据的注册表，由于其响应可能因用户而异，每次解析都会重新查询。
+当解析包管理器的 dist-tag（如 `latest` 或 `latest-10`）时，包括具名 shim 回退到最新版本的情况，解析出的版本会缓存一小时。当无法访问注册表时，过期的缓存仍然可用。对于 `https://registry.npmjs.org` 以外、配有凭据的注册表，由于其响应可能因用户而异，每次解析都会重新查询。
 
 `pn` 运行与 `pnpm` 相同的受管二进制，`pnx` 运行与 `pnpx` 相同的受管二进制（`pnpm dlx`）。这些别名也适用于 v11 之前的受管 pnpm 版本。
 
@@ -194,7 +200,7 @@ vp-use --unset
 
 #### Shell 补全
 
-全局 CLI 支持在 Bash、Zsh、Fish、Nushell 和 PowerShell 中使用 Tab 补全。运行 `vp env setup` 并按它打印的 shell 设置说明启用。按 Tab 补全命令，或在 `vp run` 和 `vpr` 之后补全项目任务名称。
+全局 CLI 支持在 Bash、Zsh、Fish、Nushell 和 PowerShell 中使用 Tab 补全。运行 `vp env setup` 并按它打印的 shell 设置说明启用。按 Tab 补全命令，或在 `vp run` 和 `vpr` 之后补全[任务名称](/guide/run#概览)。任务补全会读取项目文件，而不会启动 Node.js 或执行项目代码。
 
 - **Zsh**：如果你的 shell 尚未初始化补全，请在加载设置脚本之前运行 `autoload -Uz compinit; compinit`。
 - **Nushell**：补全需要 `PATH` 中有 `fish`。请使用 Nushell 0.112.1 或更高版本；参见[全局 CLI](/guide/global-cli) 中的 Nushell 版本说明。
@@ -215,7 +221,12 @@ vp-use --unset
 - `vp env unpin`（`vp env pin --unpin` 的别名）默认移除两个生效的固定版本。追加选择器可只移除一个。Node.js 的移除使用当前目录。包管理器的移除使用工作区根目录的清单，不在工作区中时使用当前项目的清单。`--target` 在该范围内选择固定来源。输出会标明被移除的包管理器字段，或在未找到匹配固定版本时列出检查过的字段。优先级较低的声明不会被删除。
 - `vp env use` 激活完整的项目环境。显式规格会覆盖选定的组件；`--unset` 会清除两者，除非指定了范围。
 - `vp env install` 安装完整解析后的环境、选定的组件或显式规格。
-- `vp env uninstall` 移除由显式版本或选择器（如 `22` 或 `lts`）解析出的 Node.js 版本。包管理器需要带限定符的精确版本，例如 `pnpm@10.18.0`。
+
+  Vite+ 会按 registry 分别缓存包管理器。使用默认 npm registry 时，如果项目固定了版本和 SHA-512 哈希，Vite+ 可以复用旧版安装的 npm、11 及以下版本的 pnpm 或 Yarn Classic。Vite+ 会对照官方归档摘要校验固定值，并将结果保存在安装目录旁。对于 Vite+ 内置的 pnpm 版本和哈希，该校验可离线工作；其他版本在首次使用时需要 registry 元数据。
+
+  如果 Vite+ 无法确认旧版安装，它会重新下载并校验该包管理器。如需提前为离线使用做好准备，请在联网时于项目中运行 `vp env install pm`。
+
+- `vp env uninstall` 移除由显式版本或选择器（如 `22` 或 `lts`）解析出的 Node.js 版本。包管理器需要带限定符的精确版本，例如 `pnpm@10.18.0`。这会移除该版本跨所有 registry 和完整性哈希的全部缓存副本。
 - `vp env clean` 移除未使用的安装。使用 `clean node`、`clean pm` 或具体的包管理器。当前版本和配置的默认版本会保留。清理 Node.js 时也会移除因安装中断而残留的不完整下载文件。
 - `vp env exec` 在解析后的环境中运行命令。使用 `--node` 和 `--package-manager`；`--npm` 是 `--package-manager npm@…` 的别名。
 - `vp node` 使用解析后的 Node.js 运行时，并向子进程暴露选定的包管理器路径。它按原样运行 Node.js，因此 TypeScript 文件只能获得 Node.js 的类型剥离；[`vpx <file>`](/guide/vpx) 在同一运行时上以完整的 TypeScript 支持运行它们。
@@ -225,7 +236,7 @@ vp-use --unset
 - `vp env current` 显示当前解析后的环境
 - `vp env doctor` 运行环境诊断。追加 `node` 聚焦 Node.js，`pm` 表示所有包管理器，或 `npm`、`pnpm`、`yarn`、`bun` 表示特定包管理器。
 - `vp env which` 显示将使用哪个工具路径
-- `vp env list` 显示所有本地受管版本，包括来自[全局 CLI 安装](/guide/global-cli#安装)的 Node.js 和 pnpm 下载。使用选择器（如 `vp env list node`）可缩小输出范围。
+- `vp env list` 显示常规用途下已安装的受管 Node.js 版本和包管理器，不包含仅由[全局 CLI 安装](/guide/global-cli#安装)使用的 pnpm 副本。使用选择器（如 `vp env list node`）可缩小输出范围。
 - `vp env list-remote` 并发获取 Node.js 和全部四个包管理器注册表；选择器可缩小网络请求。`--lts` 隐式选择 Node.js。
 
 ## 项目设置
@@ -265,7 +276,7 @@ vp env current                # 显示当前解析后的环境
 vp env current --json         # 供自动化使用的 JSON 输出
 vp env which node             # 显示将使用哪个 node 二进制
 vp env which npx              # 当 packageManager 匹配时显示固定的包管理器别名
-vp env list                   # 显示每个本地安装的组件
+vp env list                   # 显示受管的 Node.js 和包管理器版本
 vp env list node              # 仅显示 Node.js 安装
 vp env list-remote --lts      # 仅列出 Node.js LTS 版本
 
@@ -298,8 +309,8 @@ vp node -e "console.log(1+1)" # 简写：转发任何 node 标志或参数
     "source_path": "/project/package.json",
     "project_root": "/project",
     "bin_paths": {
-      "pnpm": "/home/.local/share/vite-plus/package_manager/pnpm/10.18.0/pnpm/bin/pnpm",
-      "pnpx": "/home/.local/share/vite-plus/package_manager/pnpm/10.18.0/pnpm/bin/pnpx"
+      "pnpm": "/home/.local/share/vite-plus/package_manager/pnpm/.cache-v1/10.18.0/r-<key>/pnpm/bin/pnpm",
+      "pnpx": "/home/.local/share/vite-plus/package_manager/pnpm/.cache-v1/10.18.0/r-<key>/pnpm/bin/pnpx"
     },
     "installed": true,
     "mode": "managed"
@@ -307,7 +318,9 @@ vp node -e "console.log(1+1)" # 简写：转发任何 node 标志或参数
 }
 ```
 
-`list --json` 和 `list-remote --json` 按组件分组版本。以下示例展示了全新安装后的 `vp env list --json` 输出：
+这里的 `r-` 表示项目未指定完整性哈希，`<key>` 代表 registry 指纹。当项目提供了完整性哈希时，新安装会使用 `p-<key>`，且指纹同时覆盖该哈希。
+
+`list --json` 和 `list-remote --json` 按组件分组版本，即使多个 registry 提供了同一版本，每个版本也只列出一次。以下示例展示了全新安装后在项目外运行 `vp env list --json` 的输出：
 
 ```json
 {
@@ -315,11 +328,13 @@ vp node -e "console.log(1+1)" # 简写：转发任何 node 标志或参数
   "package_managers": {
     "bun": [],
     "npm": [],
-    "pnpm": [{ "version": "10.34.10", "current": false, "default": false }],
+    "pnpm": [],
     "yarn": []
   }
 }
 ```
+
+安装完成后 `pnpm` 数组为空是预期行为。如果你运行 `vp env install pnpm@10.34.10`，`vp env list` 就会在 `pnpm` 下显示 `10.34.10`。
 
 在 `vp env list --json` 中，`current` 标记 Vite+ 在受管模式下会选择的版本。在[系统优先模式](#环境模式)下，请运行 `vp env current --json` 查看 Vite+ 是否使用了 `PATH` 上的其他版本。`default` 标志标记已配置的默认版本。该列表不会记录各个版本的安装方式。
 

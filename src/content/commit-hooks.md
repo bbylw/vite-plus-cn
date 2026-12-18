@@ -61,6 +61,8 @@ vp hooks status
 
 `disable` / `enable` **不会**删除项目自有的钩子脚本（例如 `.vite-hooks/pre-commit`）、`vite.config.ts` 中的 `staged` 块，或调用 `vp config` 的生命周期脚本。
 
+`.vite-hooks/` 下支持的项目钩子包括 `pre-commit`、`commit-msg`、`prepare-commit-msg`、`post-commit`、`pre-push`、`pre-merge-commit`、`pre-rebase`、`post-checkout`、`post-merge` 和 `post-rewrite`。每个钩子脚本都通过 `sh -e` 运行并透传所有 Git 钩子参数（`$1`、`"$@"`），因此 Husky v9 钩子（如 `commit-msg`）可以原样迁移。
+
 ### `vp config`
 
 `vp config` 为当前项目配置 Vite+。它会安装生成的 Git 钩子分发器（除非已通过 `vp hooks disable` 禁用钩子），还可以处理相关的项目集成，例如智能体设置。钩子目录默认为 `.vite-hooks`，或此克隆中 `vp hooks` / `vp config` 上次使用的目录：
@@ -78,7 +80,7 @@ vp config --no-agent
 
 从 Husky 迁移后，现有克隆可能仍保留本地 `core.hooksPath` 为 `.husky` 或 `.husky/_`。仅当旧目录缺失或为空、没有残留的 Husky 钩子文件、Vite+ 钩子目录包含钩子脚本，且仓库及祖先级包清单不再声明 Husky 依赖、配置或脚本时，`vp config` 与 `vp hooks enable` 才会自动替换这一过期设置。
 
-如果旧文件仍有残留，两个命令都会保留该配置，并报告迁移后的 Vite+ 钩子未生效。这包括拉取迁移提交后，现有克隆中残留的未修改 Husky 生成文件。请先迁移你想保留的自定义检查，移除 Husky 依赖与生命周期命令，然后显式切换此克隆：
+如果旧文件仍有残留，两个命令都会保留该配置，并报告迁移后的 Vite+ 钩子未生效。这包括拉取迁移提交后，现有克隆中残留的未修改 Husky 生成文件。`vp hooks enable --replace-husky` 要求已经从 `package.json` 中移除 `husky`（依赖、配置与脚本）且 `.vite-hooks/` 中至少存在一个受支持的钩子文件——否则它会跳过且不更改 `core.hooksPath`。满足这些前提后，再显式切换此克隆：
 
 ```bash
 vp hooks enable --replace-husky
@@ -115,6 +117,14 @@ vp staged --fail-on-changes
 
 ```sh [.vite-hooks/pre-commit]
 vp staged
+```
+
+#### 不创建提交测试钩子
+
+```bash
+vp staged                                # 直接测试暂存文件规则
+git hook run pre-commit                  # 运行已安装的 pre-commit 钩子
+git hook run commit-msg -- /tmp/msg.txt  # 对指定提交消息文件运行 commit-msg 钩子
 ```
 
 ## 配置

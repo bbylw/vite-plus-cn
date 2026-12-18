@@ -485,6 +485,8 @@ Vite 8 不再安装 esbuild，因此升级后 `build.minify: 'esbuild'` 和 `bui
 ### Yarn
 
 - Vite+ 不支持 Plug'n'Play。迁移会检测显式与隐式 PnP，并把项目转换为 `nodeLinker: node-modules`，同时保留所有无关的 `.yarnrc.yml` 设置。`--no-interactive` 会接受该转换；进程级的 `YARN_NODE_LINKER=pnp` 必须由调用方修正。
+- 转换之前，`vp migrate` 无需加载 `.pnp.cjs` 即可从 `yarn.lock` 读取 Vitest 版本。它会优先查找工作区的直接 `vitest` 依赖；如果工作区通过 `vite-plus` 获取 Vitest，则会顺着该依赖找到内置的 `vitest` 条目。
+- 对于 `catalog:` 和具名 catalog（如 `catalog:tools`），`vp migrate` 会检查 `yarn.lock` 中的工作区条目是否与原始引用匹配，再使用 `.yarnrc.yml` 中的版本范围查找锁定版本。例如，如果项目声明了 `"vitest": "catalog:"`、catalog 指定了 `^4 || ^5`，而 Yarn 将 Vitest 锁定为 `5.1.3`，迁移会使用 `5.1.3` 进行版本检查。
 - catalog 引用与用户的 hoisting 设置会被保留。
 - 迁移会避免在工作区 hoisting 隔离下出现分裂的 Vitest 副本：尽可能应用包级修复，并在无法安全更改隔离时给出警告。
 
@@ -498,7 +500,8 @@ Vite 8 不再安装 esbuild，因此升级后 `build.minify: 'esbuild'` 和 `bui
 ## 迁移之后
 
 - 检查每个 Vite 配置是否存在与 Rolldown 不兼容的模式（如 `manualChunks`）。发现的内容会作为警告报告；配置不会被改动。
-- 依赖会重新安装一次以刷新锁文件。如果安装失败，迁移会报告错误并以非零状态退出。
+- 迁移会重新安装依赖以刷新锁文件。如果安装失败，迁移会报告错误并以非零状态退出。
+- 将现有 Vite+ 项目从 Yarn PnP 升级到 `node-modules` 时，迁移会在安装成功后检查已安装的包：如果某个包将其作为 peer 依赖需要，则会添加 Vitest；如果不再有代码或 peer 需要 `@oxlint/plugins`，则会将其移除。这些检查仅在修改了依赖声明时才会再触发一次安装。
 - 在这些安装过程中，项目的生命周期脚本仍会运行，但来自 `prepare` 或 `postinstall` 的 `vp config` 调用不会执行任何操作，且 Husky 会跳过安装（`HUSKY=0`）。迁移会自行应用 Git 钩子与代理文件选择，因此[普通升级](#升级与完整安装)、`--no-hooks` 和 `--no-agent` 会保持钩子、`core.hooksPath` 和代理文件不变。
 - 当包管理器跳过仍需审批的依赖构建脚本时，摘要会一次性列出这些包及审批命令：pnpm、npm 和 Bun 为 `vp pm approve-builds`，Yarn 为 `dependenciesMeta`。列表中不包含迁移已移除或已批准的包，且迁移仍会成功完成。
 - 迁移成功后，`vp fmt` 会对迁移期间变更的文件运行，排除在 Git 工作树中本就已脏的路径。Oxfmt 会选择受支持的格式；非 Git 项目保留全项目格式化。项目仍使用 Prettier 时会跳过格式化。格式化器失败会作为警告报告，以便迁移结果与手动格式化命令仍然可用。

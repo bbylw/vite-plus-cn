@@ -62,6 +62,12 @@ if (loaded) {
 
 默认情况下，加载器只在当前目录中查找配置文件。设置 `cwd` 可更改查找目录；设置 `configFile` 可按绝对路径或相对于 `cwd` 的路径指定文件。自动查找未找到文件时，加载器返回 `undefined`；如果显式指定的文件缺失或无法加载，则会抛出错误。
 
-对于指定的 `fields`，加载器会先尝试在不执行 JavaScript 的情况下静态读取字面量。如果静态读取失败，再调用 Vite 的 `loadConfigFromFile`。当你的工具已经尝试过自己的静态提取时，可以设置 `skipStaticExtraction: true` 来跳过字面量读取。省略 `fields` 则会求值整个配置。求值会执行导入、顶层代码以及配置函数（包括异步函数），但会跳过 Vite 插件钩子，并保持路径原样。可通过 `configEnv` 向配置函数传入不同的 `command` 或 `mode`，默认值分别为 `build` 和 `development`。
+对于 `check`、`lint`、`fmt`、`run`、`pack` 和 `staged`，加载器会先尝试在不执行 JavaScript 的情况下仅读取所请求的字段。例如，它可以从 `{ fmt: { semi: false }, plugins: [react()] }` 中读取 `fmt` 而无需加载 React，也可以判断该对象不包含 `run` 配置块。传入 `fields: []` 可仅获取配置文件路径和空配置对象。
+
+静态读取可能会跳过导入、顶层代码以及配置函数（即使它们本会抛出错误）。请避免依赖副作用，或从其他模块修改导出的配置对象。如需动态计算配置项，请在配置函数中返回它，或在字段本身使用表达式。
+
+如果任一所请求的字段需要执行 JavaScript，加载器会调用一次 Vite 的 `loadConfigFromFile`，并从该导出结果中读取所有请求的字段。当你请求其他字段（如 `plugins` 或 `test`）、省略 `fields`、设置 `skipStaticExtraction: true` 或设置 `VP_SKIP_STATIC_CONFIG=1` 时，同样会走求值流程。求值会执行导入、顶层代码以及配置函数（包括异步函数），但会跳过 Vite 插件钩子，并保持路径原样。可通过 `configEnv` 向配置函数传入不同的 `command` 或 `mode`，默认值分别为 `build` 和 `development`。
+
+当 `vp check` 通过 JavaScript 求值配置时，Oxlint 和 Oxfmt 可以在本次调用中复用得到的 `lint` 和 `fmt` 设置。如果设置中包含函数等无法序列化为 JSON 的值，各工具会独立加载自己的配置。独立的 `vp check` 调用（包括由 `vp run` 或 `vp staged` 启动的检查）始终会各自加载配置。
 
 使用 `loaded.dependencies` 可以监听配置变更。它包含配置文件的绝对路径以及 Vite 打包进来的所有本地文件（已去重）；静态读取时只返回配置文件本身。由于导入集合可能发生变化，每次重新加载后都应刷新监听列表。

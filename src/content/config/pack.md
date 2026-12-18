@@ -20,6 +20,35 @@ export default defineConfig({
 });
 ```
 
+## 关键选项
+
+| 选项                | 说明                                                                                                                                                                  |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixedExtension`    | 当 `platform` 为 `'node'` 时默认为 `true`，输出 `.mjs`/`.d.mts` + `.cjs`/`.d.cts`。在 `"type": "module"` 包中可设为 `false`，以输出 `.js`/`.d.ts` + `.cjs`/`.d.cts`。 |
+| `deps.alwaysBundle` | 强制将匹配的包打入产物，即使它们列在 `dependencies` 或 `peerDependencies` 中（取代 `noExternal`）。                                                                   |
+| `deps.neverBundle`  | 保持匹配的包为外部依赖，或设为 `true` 将所有依赖外部化（取代 `external`）。                                                                                           |
+| `deps.onlyBundle`   | 允许打入产物的 `node_modules` 包白名单。当同时使用 `deps.alwaysBundle` 与 `dts: true` 时设为 `false`，可干净地静默打包提示（避免在 `.d.ts` 阶段产生未使用入口提示）。 |
+| `banner`            | 在输出 chunk 顶部插入文本（例如许可证头或 shebang）。支持字符串、`{ js?, css?, dts? }` 或函数 `({ format, fileName }) => ...`。                                       |
+
+```ts [vite.config.ts]
+import { defineConfig } from 'vite-plus';
+
+export default defineConfig({
+  pack: {
+    entry: ['src/index.ts'],
+    format: ['esm', 'cjs'],
+    dts: true,
+    fixedExtension: false,
+    banner: { js: '/* Copyright (c) Example */' },
+    deps: {
+      alwaysBundle: ['bundled-dep'],
+      neverBundle: ['optional-peer'],
+      onlyBundle: false,
+    },
+  },
+});
+```
+
 ## 工作区（Workspace）
 
 在根配置 `pack` 块中设置 `workspace`，即可用一条 `vp pack` 命令构建 monorepo 中的多个包。传入 glob 字符串或 glob 数组可选择包目录，传入 `true` 则选择根目录下所有包含 `package.json` 的目录。默认情况下，`vp pack` 会跳过 `node_modules`、`dist`、`test`、`tests`、`temp` 和 `tmp` 目录；可通过 `workspace.exclude` 修改排除列表。

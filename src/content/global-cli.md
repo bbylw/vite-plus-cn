@@ -158,7 +158,11 @@ try {
 - **用途**：自定义 npm registry URL
 - **默认值**：`https://registry.npmjs.org`
 - **CLI 等价项**：`--registry`
-- **受管包管理器**：当 Vite+ 下载固定版本的 npm、pnpm、Yarn 或 Bun 时，它也会读取工作区根目录与用户 `.npmrc`。包级 registry 以及 registry 级的 `_authToken`、`_auth` 或 `username`/`_password` 凭据都会生效。请将密钥保存在环境变量中，并在 `.npmrc` 中引用它们，例如：
+- **受管包管理器**：当 Vite+ 解析或下载 npm、pnpm、Yarn 或 Bun 时，不会自动读取项目或工作区的 `.npmrc` 文件。如果你的镜像仅配置在那里，请设置 `NPM_CONFIG_REGISTRY` 或将其添加到 `~/.npmrc`。项目依赖仍会使用包管理器的常规配置。
+
+  设置 `NPM_CONFIG_USERCONFIG` 可选择其他用户配置文件。Vite+ 还会读取由 `NPM_CONFIG_GLOBALCONFIG` 或用户文件中的 `globalconfig` 指定的全局配置文件。相对路径会基于启动 Vite+ 时的目录解析。在 CI 中，请使用指向检出目录之外受信任文件的绝对路径。
+
+  Vite+ 支持包级 registry 以及 registry 级的 `_authToken`、`_auth` 或 `username`/`_password` 凭据。请将密钥保存在环境变量中，并在用户 `.npmrc` 中引用它们：
 
   ```ini
   registry=https://npm.corp.example/repository/npm/
@@ -435,7 +439,7 @@ $env:VP_NODE_DIST_MIRROR = "https://artifacts.corp.example/nodejs/dist"
 > - **npm 注册表**（`NPM_CONFIG_REGISTRY`）：安装器会读取适用于你平台的全局 CLI 包（例如 Windows x64 对应 `@voidzero-dev/vite-plus-cli-win32-x64-msvc`）。注册表必须保留发布的 `dist.integrity` 和 `dist.attestations.provenance.predicateType` 字段，并在你的机器可访问的 URL 上提供 tarball。引导脚本需要无需 `.npmrc` 凭据即可读取该包。注册表还必须提供安装器固定的 pnpm 以及全局 CLI 包的 `vp-install-lock.yaml` 中适用于你平台的依赖项。
 > - **Node.js 镜像**（`VP_NODE_DIST_MIRROR`）：安装器要求符合 Node.js 分发目录布局，包括 `index.json`、适用于你平台的归档文件以及校验和文件。全局 CLI 包中的 `vpNodeVersion` 字段指定了默认的 Node.js 版本。参见[自定义 Node.js 镜像](/guide/env#自定义-nodejs-镜像)。
 >
-> 你也可以在计划安装版本的 [release 归档](https://github.com/voidzero-dev/vite-plus/releases)中 `vp` 二进制文件旁边找到 `vp-install-lock.yaml`。要查看安装器固定的 pnpm 版本，请在相同发行版标签下检查 `crates/vp_setup/src/install.rs` 中的 `PINNED_PNPM_VERSION`。
+> 你也可以在计划安装版本的 [release 归档](https://github.com/voidzero-dev/vite-plus/releases)中 `vp` 二进制文件旁边找到 `vp-install-lock.yaml`。在相同发行版标签下，检查 `crates/vp_pm_cli/src/package_manager/bootstrap.rs` 中的 `PINNED_PNPM_VERSION`，即可获知你的镜像需要提供的 pnpm 版本。
 
 开发变量 `VP_LOCAL_TGZ` 与 `VP_LOCAL_BINARY` 仅提供本地构建产物，安装过程仍需要 Node.js、pnpm 以及 CLI 的依赖项。
 
@@ -469,10 +473,10 @@ registry 配置与迁移说明请参阅[官方 tap 指南](/guide/homebrew)。
 
 ### 安装与日常使用
 
-| 默认主机                                                                                                      | 何时需要                                                                                                              | 覆盖方式                                                                           |
-| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `registry.npmjs.org`                                                                                          | 安装和 `vp upgrade` 拉取 CLI、pnpm 与依赖；`vp env` 下载包管理器；`vp install`、`vp dlx` 与 `vp create` 拉取 npm 包。 | [`NPM_CONFIG_REGISTRY`](#npm_config_registry)。受管包管理器下载也会读取 `.npmrc`。 |
-| macOS、Windows 与 glibc Linux 上为 `nodejs.org`；musl Linux（如 Alpine）上为 `unofficial-builds.nodejs.org`。 | 安装与 `vp env` 解析 `lts` 等版本并下载 Node.js。                                                                     | [`VP_NODE_DIST_MIRROR`](#vp_node_dist_mirror)                                      |
+| 默认主机                                                                                                      | 何时需要                                                                                                              | 覆盖方式                                                                                   |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `registry.npmjs.org`                                                                                          | 安装和 `vp upgrade` 拉取 CLI、pnpm 与依赖；`vp env` 下载包管理器；`vp install`、`vp dlx` 与 `vp create` 拉取 npm 包。 | [`NPM_CONFIG_REGISTRY`](#npm_config_registry)。受管包管理器下载也会读取你的用户 `.npmrc`。 |
+| macOS、Windows 与 glibc Linux 上为 `nodejs.org`；musl Linux（如 Alpine）上为 `unofficial-builds.nodejs.org`。 | 安装与 `vp env` 解析 `lts` 等版本并下载 Node.js。                                                                     | [`VP_NODE_DIST_MIRROR`](#vp_node_dist_mirror)                                              |
 
 `vp env list-remote` 会列出 Node.js 与包管理器版本。使用 `vp env list-remote node` 可仅查询 Node.js 索引。[Node.js 签名校验](/guide/env#nodejs-签名校验)使用内置密钥，不需要密钥服务器。
 
